@@ -1,0 +1,39 @@
+# Meetup Optimizer
+
+A map-first tool that finds the fairest place for a group to meet — built on free, open map data, with nothing sent to a server.
+
+Open `index.html` in a browser and it just works. No build step, no backend, no account.
+
+## What it does
+
+Add up to 12 people by address, coordinates, or current location, and it solves for the best meeting point under three different definitions of "best":
+
+- **Shortest total** — the geometric median: minimises the group's total travel.
+- **Centroid** — the most equal point: the arithmetic centre of the group, so nobody is systematically the odd one out.
+- **Shortest longest trip** — the minimax point: minimises the worst single person's trip.
+
+## What Google Maps and Apple Maps don't do
+
+- **A three-way fairness solver** — compare all three objectives side by side instead of getting one "centre" with no explanation.
+- **An equity audit** — per-person distance and time, and how much each person saves versus meeting at the average point.
+- **Venues ranked by group travel** — nearby coffee, restaurant, and park options ordered by what they cost the group as a whole, not by distance from one person.
+- **A catchment ring** — the area every member can reach, so the group sees what is actually in range for everyone.
+- **Group-code sharing** — share a short group code instead of a link; friends paste it in to join. Nothing is uploaded anywhere.
+- **GeoJSON / CSV export** — take the solved points and per-person numbers into any other tool.
+
+## Use it inside another app
+
+This is a reusable tool, not just a standalone page. The solver and the map UI are self-contained in `index.html` — embed it in an iframe or lift the solver logic into your own system. See the in-app Integrate panel for the embed example.
+
+## Live demo
+
+Serve this repo with GitHub Pages: Settings → Pages → deploy from the `main` branch, and the demo runs from `index.html`. Or just open `index.html` locally — everything is inlined and works offline except the map tiles and address search, which use public OpenStreetMap / Nominatim services.
+
+## Data & privacy
+
+- Map tiles and geocoding: OpenStreetMap and Nominatim (free, open data).
+- Locations are shared only through the group code you copy yourself. Nothing is sent to any server by this tool.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Use it, fork it, build on it.
