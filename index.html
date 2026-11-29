@@ -106,6 +106,18 @@
   .person-mode{display:flex;align-items:center;gap:8px;margin-top:8px}
   .person-mode label{font-size:11px;font-weight:600;font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
   .person-mode select{flex:1;min-width:0;min-height:36px}
+  .person-leave{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .person-leave label{font-size:11px;font-weight:600;font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
+  .person-leave input[type="time"]{flex:1;min-width:0;min-height:36px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:6px 9px;font:inherit;font-size:13.5px;background:var(--surface);color:var(--ink)}
+  .person-leave .now-btn{min-height:36px;padding:5px 10px;font-size:12.5px;flex:none}
+  .person-main .arrive{display:block;font-size:13px;color:var(--ink-2);margin-top:3px}
+  .person-main .arrive b{color:var(--ink);font-family:var(--mono);font-size:13px}
+  .arrive-banner{margin-top:14px;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:var(--radius-sm);padding:12px 14px;font-size:14px}
+  .arrive-banner .ab-head{font-size:15px}
+  .arrive-banner .ab-head b{font-family:var(--mono)}
+  .arrive-banner p{margin:6px 0 0;color:var(--ink-2);font-size:13.5px}
+  .arrive-banner p b{color:var(--ink)}
+  .bottleneck-tag{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--opt);border:1px solid var(--opt);border-radius:3px;padding:2px 6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
   .icon-btn{border:1px solid var(--line);background:var(--surface);width:34px;height:34px;min-height:34px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;color:var(--ink-2);flex:none}
   .icon-btn:hover{color:var(--opt);border-color:var(--opt)}
 
@@ -440,7 +452,7 @@
           <div class="toggle-row">
             <label><input type="checkbox" id="funChk"> Fun — bill games at the table</label>
           </div>
-          <p class="hint">Times are planning estimates derived from each person’s distance and their own travel-mode speed. The mode above is the default for new participants — set each person’s own mode in their row, and the solver weighs travel time, not just distance. Live traffic and transit schedules will differ — use the per-person routing links in Analysis for live routes.</p>
+          <p class="hint">Times are planning estimates derived from each person’s distance and their own travel-mode speed. The mode above is the default for new participants — set each person’s own mode and “leave at” time in their row, and the solver weighs travel time, not just distance. Arrival = leave at + travel time; the group is together when the last person (the bottleneck) arrives. No live traffic, no transit schedules — live routes will differ, so use the per-person routing links in Analysis for live routes.</p>
         </section>
 
         <section class="card card-pad fun-panel" id="funPanel" hidden aria-label="Bill games">
@@ -501,7 +513,7 @@
     <div class="ana-grid">
       <section class="card card-pad" aria-label="Participant trips">
         <h2>Participant trips</h2>
-        <p class="sub">Sorted by longest trip first — the longest leg is the constraint the minimax objective protects.</p>
+        <p class="sub">Sorted by latest arrival first — the bottleneck at the top is who the whole group waits for. Leave times are set per person in Setup.</p>
         <div id="tripTableWrap" style="overflow-x:auto;margin-top:8px"></div>
       </section>
 
@@ -576,7 +588,7 @@
           <thead><tr><th>Message</th><th>Direction</th><th>Payload</th></tr></thead>
           <tbody>
             <tr><td>ping</td><td>Host → tool</td><td>Replies with the current solution object.</td></tr>
-            <tr><td>setPeople</td><td>Host → tool</td><td><span class="mono">{ people: [{ name, label?, lat, lng, mode? }] }</span> — replaces the input set (max 12). <span class="mono">mode</span> is <span class="mono">"drive" | "transit" | "walk" | "bike"</span>; an omitted mode uses the current default travel mode.</td></tr>
+            <tr><td>setPeople</td><td>Host → tool</td><td><span class="mono">{ people: [{ name, label?, lat, lng, mode?, leaveAt? }] }</span> — replaces the input set (max 12). <span class="mono">mode</span> is <span class="mono">"drive" | "transit" | "walk" | "bike"</span>; an omitted mode uses the current default travel mode. <span class="mono">leaveAt</span> is <span class="mono">"HH:MM"</span> (24-hour); omitted means now. Arrivals and the bottleneck are planning estimates only — no live traffic or transit schedules.</td></tr>
             <tr><td>setObjective</td><td>Host → tool</td><td><span class="mono">{ objective: "total" | "fair" | "minimax" }</span></td></tr>
             <tr><td>getSolution</td><td>Host → tool</td><td>Replies with the current solution object.</td></tr>
             <tr><td>solution</td><td>Tool → host</td><td>Full solution object (below) on every change.</td></tr>
@@ -772,7 +784,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       var data = {
         v: 1,
         o: state.objective,
-        p: state.people.map(function(p){ return [String(p.name||"").slice(0,40), String(p.label||"").slice(0,60), +(+p.lat).toFixed(5), +(+p.lng).toFixed(5), personMode(p)]; }),
+        p: state.people.map(function(p){ return [String(p.name||"").slice(0,40), String(p.label||"").slice(0,60), +(+p.lat).toFixed(5), +(+p.lng).toFixed(5), personMode(p), leaveStr(p)]; }),
         c: state.chosen ? [String(state.chosen.name||"").slice(0,80), String(state.chosen.type||"").slice(0,40), +(+state.chosen.lat).toFixed(5), +(+state.chosen.lng).toFixed(5)] : null
       };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
@@ -793,7 +805,8 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         var name = String(row[0]||"").trim().slice(0,40);
         if(!name) return;
         var mode = (typeof row[4] === "string" && SPEEDS[row[4]]) ? row[4] : null;
-        people.push({ name:name, label:String(row[1]||"").slice(0,60), lat:lat, lng:lng, mode:mode });
+        var leaveAt = (typeof row[5] === "string" && /^\d{2}:\d{2}$/.test(row[5])) ? row[5] : null;
+        people.push({ name:name, label:String(row[1]||"").slice(0,60), lat:lat, lng:lng, mode:mode, leaveAt:leaveAt });
       });
       if(!people.length) return null;
       var chosen = null;
@@ -824,7 +837,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     if(!m) return false;
     var data = decodeGroupData(m[1]);
     if(!data) return false;
-    state.people = data.people.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: p.mode || state.mode }; });
+    state.people = data.people.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: p.mode || state.mode, leaveAt: p.leaveAt || nowHHMM() }; });
     state.chosen = data.chosen;
     state.objective = data.objective;
     loadedFromLink = true;
@@ -854,6 +867,41 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     return Math.floor(m/60) + " hr " + (m%60) + " min";
   }
   function fmtTime(km, mode){ return fmtMinutes(km / SPEEDS[mode || state.mode] * 60); }
+  /* --- Arrive-by planning: leave-at times + arrival estimates ---
+     Planning estimates only: no live traffic, no transit schedules.
+     Arrival = leave-at + (distance × road factor ÷ person's mode speed). */
+  function nowHHMM(){ var d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+  function leaveStr(p){
+    if(p && typeof p.leaveAt==="string" && /^\d{2}:\d{2}$/.test(p.leaveAt)) return p.leaveAt;
+    if(p && !p.leaveAt) p.leaveAt = nowHHMM();
+    return p ? p.leaveAt : nowHHMM();
+  }
+  function parseLeaveMins(str){
+    var m = String(str||"").match(/^(\d{1,2}):(\d{2})/);
+    if(!m) return null;
+    var h=parseInt(m[1],10), mi=parseInt(m[2],10);
+    if(isNaN(h)||isNaN(mi)) return null;
+    return h*60+mi;
+  }
+  function formatClock(totalMins){
+    var rounded = Math.round(totalMins);
+    var days = Math.floor(rounded/1440);
+    var mins = ((rounded % 1440)+1440)%1440;
+    var h24 = Math.floor(mins/60), m = mins%60;
+    var ampm = h24>=12 ? "PM" : "AM";
+    var h12 = h24%12; if(h12===0) h12=12;
+    var s = h12+":"+String(m).padStart(2,"0")+" "+ampm;
+    if(days===1) s += " (+1 day)";
+    else if(days>1) s += " (+"+days+" days)";
+    return s;
+  }
+  function arrivalFor(p, travelMins){
+    var ls = leaveStr(p);
+    var lm = parseLeaveMins(ls);
+    if(lm===null){ var d=new Date(); lm=d.getHours()*60+d.getMinutes(); ls=nowHHMM(); }
+    var arr = lm + Math.round(travelMins);
+    return { leaveAt:ls, leaveMins:lm, leaveStr:formatClock(lm), arrivalMins:arr, arrivalStr:formatClock(arr) };
+  }
 
   /* --- Optimizers (work in local km projection, then convert back) --- */
   function project(people){
@@ -931,11 +979,14 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       var raw = haversineKm(p.lat,p.lng,point.lat,point.lng);
       var km = effKm(raw);
       var mode = personMode(p);
-      return { person:p, raw:raw, km:km, mode:mode, minutes: km / SPEEDS[mode] * 60 };
+      var minutes = km / SPEEDS[mode] * 60;
+      var arr = arrivalFor(p, minutes);
+      return { person:p, raw:raw, km:km, mode:mode, minutes:minutes, leaveAt:arr.leaveAt, leaveMins:arr.leaveMins, leaveStr:arr.leaveStr, arrivalMins:arr.arrivalMins, arrivalStr:arr.arrivalStr };
     });
     var total=0, mx=0, mn=Infinity, totalMin=0, maxMin=0;
-    rows.forEach(function(r){ total+=r.km; totalMin+=r.minutes; if(r.km>mx)mx=r.km; if(r.km<mn)mn=r.km; if(r.minutes>maxMin)maxMin=r.minutes; });
-    return { rows:rows, total:total, avg:total/rows.length, max:mx, min:mn, spread:mx-mn, totalMin:totalMin, maxMin:maxMin };
+    var bottleneck=null, togetherMins=null;
+    rows.forEach(function(r){ total+=r.km; totalMin+=r.minutes; if(r.km>mx)mx=r.km; if(r.km<mn)mn=r.km; if(r.minutes>maxMin)maxMin=r.minutes; if(togetherMins===null || r.arrivalMins>togetherMins){ togetherMins=r.arrivalMins; bottleneck=r; } });
+    return { rows:rows, total:total, avg:total/rows.length, max:mx, min:mn, spread:mx-mn, totalMin:totalMin, maxMin:maxMin, togetherMins:togetherMins, togetherStr: togetherMins!==null ? formatClock(togetherMins) : "", bottleneck:bottleneck };
   }
   function statsFor(point){ return statsForPeople(state.people, point); }
 
@@ -1045,16 +1096,21 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     wrap.innerHTML = state.people.map(function(p,i){
       var d = distById[p.id];
       var pm = personMode(p);
+      var isBottleneck = st && st.bottleneck && d && st.bottleneck.person.id===p.id && state.people.length>1;
       return '<div class="person" data-i="'+i+'">'
         + '<div class="pdot" style="background:'+COLORS[i%COLORS.length]+'">'+(i+1)+'</div>'
         + '<div class="person-main"><b>'+esc(p.name)+'</b>'
         + (p.label ? ' <span style="color:var(--ink-3);font-size:13px">· '+esc(p.label)+'</span>' : '')
         + '<span class="coords">'+p.lat.toFixed(4)+', '+p.lng.toFixed(4)+'</span>'
         + (d ? '<span class="dist"><b>'+fmtDist(d.km)+'</b> · ~'+fmtTime(d.km, pm)+' '+MODE_LABEL[pm]+' to the meetup</span>' : '')
+        + (d ? '<span class="arrive">Leaves '+esc(d.leaveStr)+' · arrives <b>~'+esc(d.arrivalStr)+'</b>'+(isBottleneck ? '<span class="bottleneck-tag">Latest arrival</span>' : '')+'<br><span style="color:var(--ink-3);font-size:12px">Planning estimate — distance &times; road factor &divide; mode speed. No live traffic or transit schedules.</span></span>' : '')
         + '<div class="person-mode"><label for="pmode-'+p.id+'">Travels by</label>'
         + '<select class="small" id="pmode-'+p.id+'" data-mode-for="'+p.id+'" aria-label="Travel mode for '+esc(p.name)+'">'
         + MODE_ORDER.map(function(m){ return '<option value="'+m+'"'+(m===pm ? ' selected' : '')+'>'+MODE_NAME[m]+' · '+SPEEDS[m]+' km/h</option>'; }).join("")
         + '</select></div>'
+        + '<div class="person-leave"><label for="pleave-'+p.id+'">Leave at</label>'
+        + '<input type="time" id="pleave-'+p.id+'" data-leave-for="'+p.id+'" value="'+esc(leaveStr(p))+'" aria-label="Leave at time for '+esc(p.name)+'">'
+        + '<button type="button" class="chip now-btn" data-now-for="'+p.id+'" aria-label="Set leave time to now for '+esc(p.name)+'">Now</button></div>'
         + '</div>'
         + '<button class="icon-btn" type="button" data-remove="'+p.id+'" aria-label="Remove '+esc(p.name)+'">✕</button></div>';
     }).join("");
@@ -1076,9 +1132,28 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         update();
       });
     });
+    wrap.querySelectorAll("[data-leave-for]").forEach(function(inp){
+      inp.addEventListener("click", function(e){ e.stopPropagation(); });
+      inp.addEventListener("change", function(){
+        var pid = +inp.getAttribute("data-leave-for");
+        var val = inp.value;
+        if(!/^\d{2}:\d{2}$/.test(val)) return;
+        state.people.forEach(function(p){ if(p.id===pid) p.leaveAt = val; });
+        update();
+      });
+    });
+    wrap.querySelectorAll("[data-now-for]").forEach(function(btn){
+      btn.addEventListener("click", function(e){
+        e.stopPropagation();
+        var pid = +btn.getAttribute("data-now-for");
+        var now = nowHHMM();
+        state.people.forEach(function(p){ if(p.id===pid) p.leaveAt = now; });
+        update();
+      });
+    });
     wrap.querySelectorAll(".person").forEach(function(row){
       row.addEventListener("click", function(e){
-        if(e.target.closest("[data-remove]")) return;
+        if(e.target.closest("[data-remove]") || e.target.closest("[data-leave-for]") || e.target.closest("[data-now-for]") || e.target.closest("[data-mode-for]")) return;
         var i = +row.getAttribute("data-i");
         state.selected = i;
         highlightList();
@@ -1136,6 +1211,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       + '<div class="metric"><span>SPREAD (MAX − MIN)</span><b>'+fmtDist(st.spread)+'</b></div>'
       + '</div>'
       + '<p class="hint" style="margin-top:10px">“Spread” is longest minus shortest leg — smaller means a more even distribution of burden. Times use each participant’s own mode speed — drive 30, transit 22, bike 15, walk 5 km/h'+(state.road?" — with the ×1.35 road estimate":" — on straight-line distance")+'.</p>'
+      + (st.bottleneck ? '<div class="arrive-banner" role="status" aria-label="Arrive-by planning summary"><div class="ab-head">Group together by <b>~'+esc(st.togetherStr)+'</b></div><p>Earliest time the whole group can be together at the meeting point, if everyone leaves at their “leave at” time set in Setup. <b>'+esc(st.bottleneck.person.name)+'</b> is the bottleneck — arrives last at <b>~'+esc(st.bottleneck.arrivalStr)+'</b> (leaves '+esc(st.bottleneck.leaveStr)+', ~'+fmtTime(st.bottleneck.km, st.bottleneck.mode)+' travel) and holds everyone up.</p><p>Planning estimates only: no live traffic, no transit schedules — derived from distance &times; road factor &divide; each person’s mode speed.</p></div>' : '')
       + (state.chosen
           ? '<div class="compare">Venue selected — the figures above are computed to <b>'+esc(state.chosen.name)+'</b>. Return to the computed solution at any time with the button above.</div>'
           : (state.objective!=="fair" && saved>0.05
@@ -1159,16 +1235,20 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     var ufb = $("useFairBtn");
     if(ufb) ufb.addEventListener("click", function(){ state.chosen = null; update(); });
 
-    /* Trip table */
-    var sorted = st.rows.slice().sort(function(a,b){ return b.km-a.km; });
-    var html = '<table><thead><tr><th>Person</th><th>Mode</th><th>Distance</th><th>Est. time</th><th style="min-width:110px">Share of travel</th><th></th></tr></thead><tbody>';
+    /* Trip table — sorted by latest arrival first so the bottleneck is on top;
+       arrival = leave-at + travel time (planning estimate). */
+    var sorted = st.rows.slice().sort(function(a,b){ return b.arrivalMins-a.arrivalMins; });
+    var html = '<p class="hint" style="margin:0 0 8px">Leave and arrival times are planning estimates only: no live traffic, no transit schedules — derived from distance &times; road factor &divide; each person’s mode speed. Change a “leave at” time in Setup and arrivals update here.</p>'
+      + '<table><thead><tr><th>Person</th><th>Mode</th><th>Distance</th><th>Travel</th><th>Leave at</th><th>Arrives</th><th style="min-width:110px">Share of travel</th><th></th></tr></thead><tbody>';
     sorted.forEach(function(r){
       var idx = state.people.indexOf(r.person);
       var pct = st.max>0 ? Math.round(r.km/st.max*100) : 0;
+      var isBottleneck = st.bottleneck && r.person.id===st.bottleneck.person.id;
       var dir = MapHelpers.mapsDirectionsUrl(meetPlace, { origin:{lat:r.person.lat,lng:r.person.lng}, travelmode: GMODE[r.mode] });
-      html += '<tr><td><span class="pdot" style="background:'+COLORS[idx%COLORS.length]+';width:24px;height:24px;font-size:11px;display:inline-flex;vertical-align:middle;margin-right:7px">'+(idx+1)+'</span><b>'+esc(r.person.name)+'</b><br><span style="color:var(--ink-3);font-size:13px">'+esc(r.person.label||"")+'</span></td>'
+      html += '<tr><td><span class="pdot" style="background:'+COLORS[idx%COLORS.length]+';width:24px;height:24px;font-size:11px;display:inline-flex;vertical-align:middle;margin-right:7px">'+(idx+1)+'</span><b>'+esc(r.person.name)+'</b>'+(isBottleneck ? '<span class="bottleneck-tag">Bottleneck</span>' : '')+'<br><span style="color:var(--ink-3);font-size:13px">'+esc(r.person.label||"")+'</span></td>'
         + '<td>'+MODE_NAME[r.mode]+'</td>'
         + '<td><b>'+fmtDist(r.km)+'</b></td><td>~'+fmtTime(r.km, r.mode)+'</td>'
+        + '<td><b>'+esc(r.leaveStr)+'</b></td><td><b>~'+esc(r.arrivalStr)+'</b>'+(isBottleneck ? '<br><span style="color:var(--ink-3);font-size:12px">Latest arrival — group waits for them</span>' : '')+'</td>'
         + '<td><div class="bar'+(r.km===st.max && sorted.length>1 ? " long":"")+'"><i style="width:'+pct+'%"></i></div></td>'
         + '<td>'+(dir ? '<a class="dir-link" href="'+dir+'" target="_blank" rel="noopener">Directions ↗</a>' : '')+'</td></tr>';
     });
@@ -1325,8 +1405,9 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       el.textContent = state.people.length ? "Add one more participant to compute the solution" : "Add participants to compute the solution";
       return;
     }
-    if(state.chosen) el.innerHTML = "◆ <b>" + esc(state.chosen.name) + "</b> · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max);
-    else el.innerHTML = "◆ Solution · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max);
+    var togetherTxt = st.togetherStr ? " · together ~" + esc(st.togetherStr) + (st.bottleneck ? " (" + esc(st.bottleneck.person.name) + " last)" : "") : "";
+    if(state.chosen) el.innerHTML = "◆ <b>" + esc(state.chosen.name) + "</b> · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max) + togetherTxt;
+    else el.innerHTML = "◆ Solution · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max) + togetherTxt;
   }
 
   /* --- Fun: bill games (spin wheel + split) --- */
@@ -1503,11 +1584,14 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       participants: st.rows.map(function(r){
         return { name: r.person.name, label: r.person.label || "", lat: r.person.lat, lng: r.person.lng, mode: r.mode,
           distanceKm: +r.km.toFixed(3), distance: fmtDist(r.km), estMinutes: Math.round(r.minutes),
+          leaveAt: r.leaveAt, leaveAtLabel: r.leaveStr, arrivesAt: r.arrivalStr, arrivalMinutes: Math.round(r.arrivalMins),
           burdenSharePct: st.total > 0 ? +(r.km / st.total * 100).toFixed(1) : 0 };
       }),
       totals: { totalKm: +st.total.toFixed(3), total: fmtDist(st.total), avgKm: +st.avg.toFixed(3),
         longestKm: +st.max.toFixed(3), shortestKm: +st.min.toFixed(3), spreadKm: +st.spread.toFixed(3),
-        totalMinutes: Math.round(st.totalMin), longestMinutes: Math.round(st.maxMin) }
+        totalMinutes: Math.round(st.totalMin), longestMinutes: Math.round(st.maxMin),
+        groupTogetherAt: st.togetherStr || null, bottleneck: st.bottleneck ? st.bottleneck.person.name : null,
+        arrivalNote: "Planning estimates only: no live traffic, no transit schedules — derived from distance x road factor / mode speed." }
     };
   }
   function renderAnalysis(){
@@ -1586,12 +1670,12 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
   function buildCSV(){
     function q(s){ return '"' + String(s == null ? "" : s).replace(/"/g, '""') + '"'; }
     var meet = meetPoint(), st = statsFor(meet);
-    var lines = ["name,label,lat,lng,mode,distance_" + state.unit + ",est_minutes,share_of_total_pct"];
+    var lines = ["name,label,lat,lng,mode,distance_" + state.unit + ",est_minutes,leave_at,arrives_at,share_of_total_pct"];
     if(st) st.rows.forEach(function(r){
       var d = state.unit === "mi" ? r.km * 0.621371 : r.km;
-      lines.push([q(r.person.name), q(r.person.label || ""), r.person.lat.toFixed(5), r.person.lng.toFixed(5), r.mode, d.toFixed(2), Math.round(r.minutes), st.total > 0 ? (r.km / st.total * 100).toFixed(1) : "0"].join(","));
+      lines.push([q(r.person.name), q(r.person.label || ""), r.person.lat.toFixed(5), r.person.lng.toFixed(5), r.mode, d.toFixed(2), Math.round(r.minutes), q(r.leaveAt), q(r.arrivalStr), st.total > 0 ? (r.km / st.total * 100).toFixed(1) : "0"].join(","));
     });
-    if(meet) lines.push([q(state.chosen ? state.chosen.name : "SOLUTION (" + state.objective + ")"), q("meeting point"), meet.lat.toFixed(5), meet.lng.toFixed(5), "", "", "", ""].join(","));
+    if(meet) lines.push([q(state.chosen ? state.chosen.name : "SOLUTION (" + state.objective + ")"), q("meeting point"), meet.lat.toFixed(5), meet.lng.toFixed(5), "", "", "", "", q(st && st.togetherStr ? "Group together by " + st.togetherStr + (st.bottleneck ? " — bottleneck: " + st.bottleneck.person.name : "") : ""), ""].join(","));
     return lines.join("\n");
   }
 
@@ -1613,7 +1697,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       if(!p) return;
       var lat = parseFloat(p.lat), lng = parseFloat(p.lng);
       if(isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
-      out.push({ name: String(p.name || "Participant").slice(0, 40), label: String(p.label || "").slice(0, 60), lat: lat, lng: lng, mode: (p.mode && SPEEDS[p.mode]) ? p.mode : null });
+      out.push({ name: String(p.name || "Participant").slice(0, 40), label: String(p.label || "").slice(0, 60), lat: lat, lng: lng, mode: (p.mode && SPEEDS[p.mode]) ? p.mode : null, leaveAt: (typeof p.leaveAt === "string" && /^\d{2}:\d{2}$/.test(p.leaveAt)) ? p.leaveAt : (typeof p.leave_at === "string" && /^\d{2}:\d{2}$/.test(p.leave_at) ? p.leave_at : null) });
     });
     return out;
   }
@@ -1626,12 +1710,12 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       var s = statsForPeople(clean, pt);
       if(!pt || !s) return null;
       return { objective: obj, meetingPoint: { lat: +pt.lat.toFixed(6), lng: +pt.lng.toFixed(6) },
-        participants: s.rows.map(function(r){ return { name: r.person.name, label: r.person.label || "", lat: r.person.lat, lng: r.person.lng, mode: r.mode, distanceKm: +r.km.toFixed(3), estMinutes: Math.round(r.minutes) }; }),
-        totals: { totalKm: +s.total.toFixed(3), avgKm: +s.avg.toFixed(3), longestKm: +s.max.toFixed(3), spreadKm: +s.spread.toFixed(3), totalMinutes: Math.round(s.totalMin), longestMinutes: Math.round(s.maxMin) } };
+        participants: s.rows.map(function(r){ return { name: r.person.name, label: r.person.label || "", lat: r.person.lat, lng: r.person.lng, mode: r.mode, distanceKm: +r.km.toFixed(3), estMinutes: Math.round(r.minutes), leaveAt: r.leaveAt, arrivesAt: r.arrivalStr }; }),
+        totals: { totalKm: +s.total.toFixed(3), avgKm: +s.avg.toFixed(3), longestKm: +s.max.toFixed(3), spreadKm: +s.spread.toFixed(3), totalMinutes: Math.round(s.totalMin), longestMinutes: Math.round(s.maxMin), groupTogetherAt: s.togetherStr || null, bottleneck: s.bottleneck ? s.bottleneck.person.name : null } };
     },
     setPeople: function(people){
       var clean = sanitizePeople(people);
-      state.people = clean.map(function(p){ return { id: idCounter++, name: p.name, label: p.label, lat: p.lat, lng: p.lng, mode: p.mode || state.mode }; });
+      state.people = clean.map(function(p){ return { id: idCounter++, name: p.name, label: p.label, lat: p.lat, lng: p.lng, mode: p.mode || state.mode, leaveAt: p.leaveAt || nowHHMM() }; });
       state.chosen = null; state.selected = null; state.optimalLabel = "";
       state.pois = []; state.poiCat = null; state.poiSel = null; state.poiError = "";
       renderCatState();
@@ -1711,7 +1795,8 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       btn.classList.add("primary");
       if(key==="clear"){ state.people=[]; }
       else {
-        state.people = PRESETS[key].map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: state.mode }; });
+        var presetNow = nowHHMM();
+        state.people = PRESETS[key].map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: state.mode, leaveAt: presetNow }; });
       }
       state.selected=null; state.optimalLabel="";
       state.chosen=null; state.pois=[]; state.poiCat=null; state.poiSel=null; state.poiError="";
@@ -1784,7 +1869,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       st.textContent="Those coordinates don’t look right. Search for the place above, or check the latitude (−90 to 90) and longitude (−180 to 180)."; st.className="status err"; return;
     }
     if(state.people.length>=12){ st.textContent="That’s 12 people — the optimizer’s practical limit for one group. Remove someone to add another."; st.className="status err"; return; }
-    state.people.push({ id:idCounter++, name:name, label:$("fSearch").value.trim().slice(0,60), lat:lat, lng:lng, mode: state.mode });
+    state.people.push({ id:idCounter++, name:name, label:$("fSearch").value.trim().slice(0,60), lat:lat, lng:lng, mode: state.mode, leaveAt: nowHHMM() });
     clearPresetHighlight();
     st.textContent = name+" added — the solution has recomputed."; st.className="status ok";
     $("fName").value=""; $("fSearch").value=""; $("fLat").value=""; $("fLng").value="";
@@ -1800,7 +1885,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     navigator.geolocation.getCurrentPosition(function(pos){
       var name = $("fName").value.trim() || "Me";
       if(state.people.length>=12){ st.textContent="That’s 12 people — the optimizer’s practical limit for one group."; st.className="status err"; return; }
-      state.people.push({ id:idCounter++, name:name, label:"Current location", lat:pos.coords.latitude, lng:pos.coords.longitude, mode: state.mode });
+      state.people.push({ id:idCounter++, name:name, label:"Current location", lat:pos.coords.latitude, lng:pos.coords.longitude, mode: state.mode, leaveAt: nowHHMM() });
       clearPresetHighlight();
       st.textContent = name+" added from your current location. Open the Share & Export panel to copy the updated group link."; st.className="status ok";
       state.optimalLabel="";
@@ -1853,7 +1938,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       st.className = "status err";
       return;
     }
-    state.people = data.people.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: p.mode || state.mode }; });
+    state.people = data.people.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: p.mode || state.mode, leaveAt: p.leaveAt || nowHHMM() }; });
     state.chosen = data.chosen;
     state.selected = null;
     state.pois = []; state.poiCat = null; state.poiSel = null; state.poiError = "";
@@ -1873,7 +1958,8 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     var oh = $("objectiveHint"); if(oh) oh.textContent = HINTS[state.objective];
     document.querySelectorAll("[data-preset]").forEach(function(b){ b.classList.remove("primary"); });
   } else {
-    state.people = PRESETS.nyc.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: state.mode }; });
+    var initNow = nowHHMM();
+    state.people = PRESETS.nyc.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: state.mode, leaveAt: initNow }; });
   }
   update();
   if(loadedFromLink){
