@@ -118,6 +118,16 @@
   .arrive-banner p{margin:6px 0 0;color:var(--ink-2);font-size:13.5px}
   .arrive-banner p b{color:var(--ink)}
   .bottleneck-tag{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--opt);border:1px solid var(--opt);border-radius:3px;padding:2px 6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+  .cost-input-wrap{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:13px;color:var(--ink-2);white-space:nowrap}
+  .cost-input-wrap input[type="number"]{width:92px;min-height:38px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:6px 8px;font:inherit;font-family:var(--mono);font-size:13.5px;background:var(--surface);color:var(--ink);text-align:right}
+  .cost-input-wrap input[type="number"]:focus{outline:2px solid var(--data);outline-offset:0;border-color:var(--data)}
+  .cost-banner{margin-top:14px;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:var(--radius-sm);padding:12px 14px;font-size:14px}
+  .cost-banner .cb-head{font-size:15px}
+  .cost-banner .cb-head b{font-family:var(--mono)}
+  .cost-banner p{margin:6px 0 0;color:var(--ink-2);font-size:13.5px}
+  .cost-banner p b{color:var(--ink);font-family:var(--mono)}
+  .person-main .cost{display:block;font-size:13px;color:var(--ink-2);margin-top:2px}
+  .person-main .cost b{color:var(--ink);font-family:var(--mono);font-size:13px}
   .icon-btn{border:1px solid var(--line);background:var(--surface);width:34px;height:34px;min-height:34px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;color:var(--ink-2);flex:none}
   .icon-btn:hover{color:var(--opt);border-color:var(--opt)}
 
@@ -444,6 +454,14 @@
             </select>
           </div>
           <div class="toggle-row">
+            <span style="font-size:14px;font-weight:500">Fuel rate — drivers<br><span style="font-size:12.5px;color:var(--ink-3);font-weight:400">Cost per kilometre driven</span></span>
+            <span class="cost-input-wrap">$<input type="number" id="fuelRateInput" min="0" step="0.01" value="0.15" inputmode="decimal" aria-label="Fuel rate in dollars per kilometre for drivers"> / km</span>
+          </div>
+          <div class="toggle-row">
+            <span style="font-size:14px;font-weight:500">Transit fare — riders<br><span style="font-size:12.5px;color:var(--ink-3);font-weight:400">Flat fare per trip</span></span>
+            <span class="cost-input-wrap">$<input type="number" id="transitFareInput" min="0" step="0.10" value="2.50" inputmode="decimal" aria-label="Flat transit fare in dollars per trip"> / trip</span>
+          </div>
+          <div class="toggle-row">
             <label><input type="checkbox" id="roadChk" checked> Road factor ×1.35 on straight-line distance</label>
           </div>
           <div class="toggle-row">
@@ -453,6 +471,7 @@
             <label><input type="checkbox" id="funChk"> Fun — bill games at the table</label>
           </div>
           <p class="hint">Times are planning estimates derived from each person’s distance and their own travel-mode speed. The mode above is the default for new participants — set each person’s own mode and “leave at” time in their row, and the solver weighs travel time, not just distance. Arrival = leave at + travel time; the group is together when the last person (the bottleneck) arrives. No live traffic, no transit schedules — live routes will differ, so use the per-person routing links in Analysis for live routes.</p>
+          <p class="hint">Travel costs are estimates from the group’s own rates above — drivers: distance × fuel rate, transit riders: flat fare, walkers and cyclists: $0.00. They are not live fuel prices or live fares. Edit the rates to match what your group actually pays, and the per-person costs, group total, and even split update everywhere.</p>
         </section>
 
         <section class="card card-pad fun-panel" id="funPanel" hidden aria-label="Bill games">
@@ -513,13 +532,13 @@
     <div class="ana-grid">
       <section class="card card-pad" aria-label="Participant trips">
         <h2>Participant trips</h2>
-        <p class="sub">Sorted by latest arrival first — the bottleneck at the top is who the whole group waits for. Leave times are set per person in Setup.</p>
+        <p class="sub">Sorted by latest arrival first — the bottleneck at the top is who the whole group waits for. Leave times and cost rates are set per person in Setup. Costs show each person’s estimated travel cost and what they would pay if the group split the total evenly.</p>
         <div id="tripTableWrap" style="overflow-x:auto;margin-top:8px"></div>
       </section>
 
       <section class="card card-pad" aria-label="Equity audit">
         <h2>Equity audit</h2>
-        <p class="sub">How the travel burden is distributed across the group at the current solution — the breakdown consumer maps never show.</p>
+        <p class="sub">How the travel burden — time and money — is distributed across the group at the current solution — the breakdown consumer maps never show. Costs are estimates from the group’s own rates in Setup, not live prices or fares.</p>
         <div id="fairnessWrap" style="margin-top:10px"></div>
       </section>
     </div>
@@ -754,6 +773,8 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     objective: "total",
     unit: "km",
     mode: "drive",
+    fuelRate: 0.15,
+    transitFare: 2.50,
     road: true,
     optimal: null,
     optimalLabel: "",
@@ -784,6 +805,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       var data = {
         v: 1,
         o: state.objective,
+        r: [+state.fuelRate.toFixed(4), +state.transitFare.toFixed(2)],
         p: state.people.map(function(p){ return [String(p.name||"").slice(0,40), String(p.label||"").slice(0,60), +(+p.lat).toFixed(5), +(+p.lng).toFixed(5), personMode(p), leaveStr(p)]; }),
         c: state.chosen ? [String(state.chosen.name||"").slice(0,80), String(state.chosen.type||"").slice(0,40), +(+state.chosen.lat).toFixed(5), +(+state.chosen.lng).toFixed(5)] : null
       };
@@ -817,7 +839,13 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         }
       }
       var objective = (data.o === "fair" || data.o === "minimax" || data.o === "total") ? data.o : "total";
-      return { people:people, chosen:chosen, objective:objective };
+      var fuelRate = null, transitFare = null;
+      if(Array.isArray(data.r)){
+        var fr = parseFloat(data.r[0]), tf = parseFloat(data.r[1]);
+        if(!isNaN(fr) && fr >= 0 && fr <= 10) fuelRate = fr;
+        if(!isNaN(tf) && tf >= 0 && tf <= 100) transitFare = tf;
+      }
+      return { people:people, chosen:chosen, objective:objective, fuelRate:fuelRate, transitFare:transitFare };
     }catch(e){ return null; }
   }
   function syncUrlFromState(){
@@ -840,6 +868,8 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     state.people = data.people.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: p.mode || state.mode, leaveAt: p.leaveAt || nowHHMM() }; });
     state.chosen = data.chosen;
     state.objective = data.objective;
+    if(typeof data.fuelRate === "number") state.fuelRate = data.fuelRate;
+    if(typeof data.transitFare === "number") state.transitFare = data.transitFare;
     loadedFromLink = true;
     return true;
   }
@@ -853,6 +883,21 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     return 2*R*Math.asin(Math.min(1,Math.sqrt(s)));
   }
   function effKm(rawKm){ return state.road ? rawKm*1.35 : rawKm; }
+  /* --- Travel cost split: estimates from the group's own rates in Setup ---
+     Drivers: distance (with road factor) × fuel rate per km.
+     Transit: flat fare per trip (no fare if they are already at the point).
+     Walk / bike: $0. No live fuel prices, no live fares. */
+  function travelCost(km, mode){
+    if(!km || km < 0.01) return 0;
+    if(mode === "drive") return km * state.fuelRate;
+    if(mode === "transit") return state.transitFare;
+    return 0;
+  }
+  function costBasisLabel(mode){
+    if(mode === "drive") return "fuel at $" + state.fuelRate.toFixed(2) + "/km";
+    if(mode === "transit") return "flat fare $" + state.transitFare.toFixed(2);
+    return "free — walk / bike";
+  }
   function fmtDist(km){
     if(state.unit==="mi"){ var mi=km*0.621371; return (mi<10? mi.toFixed(1) : Math.round(mi)) + " mi"; }
     return (km<10? km.toFixed(1) : Math.round(km)) + " km";
@@ -980,13 +1025,16 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       var km = effKm(raw);
       var mode = personMode(p);
       var minutes = km / SPEEDS[mode] * 60;
+      var cost = travelCost(km, mode);
       var arr = arrivalFor(p, minutes);
-      return { person:p, raw:raw, km:km, mode:mode, minutes:minutes, leaveAt:arr.leaveAt, leaveMins:arr.leaveMins, leaveStr:arr.leaveStr, arrivalMins:arr.arrivalMins, arrivalStr:arr.arrivalStr };
+      return { person:p, raw:raw, km:km, mode:mode, minutes:minutes, cost:cost, leaveAt:arr.leaveAt, leaveMins:arr.leaveMins, leaveStr:arr.leaveStr, arrivalMins:arr.arrivalMins, arrivalStr:arr.arrivalStr };
     });
-    var total=0, mx=0, mn=Infinity, totalMin=0, maxMin=0;
+    var total=0, mx=0, mn=Infinity, totalMin=0, maxMin=0, totalCost=0, maxCost=0, costBottleneck=null;
     var bottleneck=null, togetherMins=null;
-    rows.forEach(function(r){ total+=r.km; totalMin+=r.minutes; if(r.km>mx)mx=r.km; if(r.km<mn)mn=r.km; if(r.minutes>maxMin)maxMin=r.minutes; if(togetherMins===null || r.arrivalMins>togetherMins){ togetherMins=r.arrivalMins; bottleneck=r; } });
-    return { rows:rows, total:total, avg:total/rows.length, max:mx, min:mn, spread:mx-mn, totalMin:totalMin, maxMin:maxMin, togetherMins:togetherMins, togetherStr: togetherMins!==null ? formatClock(togetherMins) : "", bottleneck:bottleneck };
+    rows.forEach(function(r){ total+=r.km; totalMin+=r.minutes; totalCost+=r.cost; if(r.cost>maxCost){ maxCost=r.cost; costBottleneck=r; } if(r.km>mx)mx=r.km; if(r.km<mn)mn=r.km; if(r.minutes>maxMin)maxMin=r.minutes; if(togetherMins===null || r.arrivalMins>togetherMins){ togetherMins=r.arrivalMins; bottleneck=r; } });
+    var evenSplit = rows.length ? totalCost/rows.length : 0;
+    rows.forEach(function(r){ r.evenSplit = evenSplit; r.costVsEven = r.cost - evenSplit; });
+    return { rows:rows, total:total, avg:total/rows.length, max:mx, min:mn, spread:mx-mn, totalMin:totalMin, maxMin:maxMin, totalCost:totalCost, evenSplit:evenSplit, maxCost:maxCost, costBottleneck: (totalCost>0 ? costBottleneck : null), togetherMins:togetherMins, togetherStr: togetherMins!==null ? formatClock(togetherMins) : "", bottleneck:bottleneck };
   }
   function statsFor(point){ return statsForPeople(state.people, point); }
 
@@ -1103,6 +1151,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         + (p.label ? ' <span style="color:var(--ink-3);font-size:13px">· '+esc(p.label)+'</span>' : '')
         + '<span class="coords">'+p.lat.toFixed(4)+', '+p.lng.toFixed(4)+'</span>'
         + (d ? '<span class="dist"><b>'+fmtDist(d.km)+'</b> · ~'+fmtTime(d.km, pm)+' '+MODE_LABEL[pm]+' to the meetup</span>' : '')
+        + (d ? '<span class="cost">Est. cost <b>'+fmtMoney(d.cost)+'</b> <span style="color:var(--ink-3)">('+esc(costBasisLabel(pm))+')</span>'+(st && st.totalCost>0 ? ' · even split would be <b>'+fmtMoney(st.evenSplit)+'</b>' : '')+'</span>' : '')
         + (d ? '<span class="arrive">Leaves '+esc(d.leaveStr)+' · arrives <b>~'+esc(d.arrivalStr)+'</b>'+(isBottleneck ? '<span class="bottleneck-tag">Latest arrival</span>' : '')+'<br><span style="color:var(--ink-3);font-size:12px">Planning estimate — distance &times; road factor &divide; mode speed. No live traffic or transit schedules.</span></span>' : '')
         + '<div class="person-mode"><label for="pmode-'+p.id+'">Travels by</label>'
         + '<select class="small" id="pmode-'+p.id+'" data-mode-for="'+p.id+'" aria-label="Travel mode for '+esc(p.name)+'">'
@@ -1210,7 +1259,14 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       + '<div class="metric"><span>LONGEST LEG</span><b>'+fmtDist(st.max)+'</b></div>'
       + '<div class="metric"><span>SPREAD (MAX − MIN)</span><b>'+fmtDist(st.spread)+'</b></div>'
       + '</div>'
+      + '<div class="metrics" style="margin-top:0;border-top:0">'
+      + '<div class="metric"><span>GROUP TRAVEL COST (EST.)</span><b>'+fmtMoney(st.totalCost)+'</b></div>'
+      + '<div class="metric"><span>EVEN SPLIT / PERSON</span><b>'+fmtMoney(st.evenSplit)+'</b></div>'
+      + '<div class="metric"><span>HIGHEST COST</span><b>'+fmtMoney(st.maxCost)+'</b></div>'
+      + '<div class="metric"><span>COST BASIS</span><b style="font-size:13px;line-height:1.3">$'+state.fuelRate.toFixed(2)+'/km · $'+state.transitFare.toFixed(2)+' fare</b></div>'
+      + '</div>'
       + '<p class="hint" style="margin-top:10px">“Spread” is longest minus shortest leg — smaller means a more even distribution of burden. Times use each participant’s own mode speed — drive 30, transit 22, bike 15, walk 5 km/h'+(state.road?" — with the ×1.35 road estimate":" — on straight-line distance")+'.</p>'
+      + '<div class="cost-banner" role="status" aria-label="Travel cost split summary"><div class="cb-head">Group travel cost <b>'+fmtMoney(st.totalCost)+'</b> total · <b>'+fmtMoney(st.evenSplit)+'</b> each if split evenly</div><p>Estimates from the group’s own rates in Setup — drivers pay fuel (distance × <b>$'+state.fuelRate.toFixed(2)+'/km</b>), transit riders pay a flat fare (<b>'+fmtMoney(state.transitFare)+'</b>), walkers and cyclists pay <b>$0.00</b>. Not live fuel prices or live fares.</p>'+(st.costBottleneck ? '<p><b>'+esc(st.costBottleneck.person.name)+'</b> carries the highest cost at <b>'+fmtMoney(st.costBottleneck.cost)+'</b>'+(st.costBottleneck.cost>st.evenSplit ? ' — <b>'+fmtMoney(st.costBottleneck.cost-st.evenSplit)+'</b> above the even split.' : '.')+'</p>' : '<p>Everyone travels free on foot or by bike at the current rates, so there is no cost to split.</p>')+'</div>'
       + (st.bottleneck ? '<div class="arrive-banner" role="status" aria-label="Arrive-by planning summary"><div class="ab-head">Group together by <b>~'+esc(st.togetherStr)+'</b></div><p>Earliest time the whole group can be together at the meeting point, if everyone leaves at their “leave at” time set in Setup. <b>'+esc(st.bottleneck.person.name)+'</b> is the bottleneck — arrives last at <b>~'+esc(st.bottleneck.arrivalStr)+'</b> (leaves '+esc(st.bottleneck.leaveStr)+', ~'+fmtTime(st.bottleneck.km, st.bottleneck.mode)+' travel) and holds everyone up.</p><p>Planning estimates only: no live traffic, no transit schedules — derived from distance &times; road factor &divide; each person’s mode speed.</p></div>' : '')
       + (state.chosen
           ? '<div class="compare">Venue selected — the figures above are computed to <b>'+esc(state.chosen.name)+'</b>. Return to the computed solution at any time with the button above.</div>'
@@ -1239,20 +1295,26 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
        arrival = leave-at + travel time (planning estimate). */
     var sorted = st.rows.slice().sort(function(a,b){ return b.arrivalMins-a.arrivalMins; });
     var html = '<p class="hint" style="margin:0 0 8px">Leave and arrival times are planning estimates only: no live traffic, no transit schedules — derived from distance &times; road factor &divide; each person’s mode speed. Change a “leave at” time in Setup and arrivals update here.</p>'
-      + '<table><thead><tr><th>Person</th><th>Mode</th><th>Distance</th><th>Travel</th><th>Leave at</th><th>Arrives</th><th style="min-width:110px">Share of travel</th><th></th></tr></thead><tbody>';
+      + '<p class="hint" style="margin:0 0 8px">Costs are estimates from the group’s own rates in Setup (fuel $'+state.fuelRate.toFixed(2)+'/km for drivers, flat fare '+fmtMoney(state.transitFare)+' for transit, $0.00 for walk / bike) — not live fuel prices or live fares. <b style="color:var(--ink)">Group total '+fmtMoney(st.totalCost)+' · even split '+fmtMoney(st.evenSplit)+' per person.</b></p>'
+      + '<table><thead><tr><th>Person</th><th>Mode</th><th>Distance</th><th>Travel</th><th>Est. cost</th><th>If split evenly</th><th>Leave at</th><th>Arrives</th><th style="min-width:110px">Share of travel</th><th></th></tr></thead><tbody>';
     sorted.forEach(function(r){
       var idx = state.people.indexOf(r.person);
       var pct = st.max>0 ? Math.round(r.km/st.max*100) : 0;
       var isBottleneck = st.bottleneck && r.person.id===st.bottleneck.person.id;
+      var isCostTop = st.costBottleneck && r.person.id===st.costBottleneck.person.id;
       var dir = MapHelpers.mapsDirectionsUrl(meetPlace, { origin:{lat:r.person.lat,lng:r.person.lng}, travelmode: GMODE[r.mode] });
+      var costNote = r.mode==="drive" ? "fuel" : (r.mode==="transit" ? "fare" : "free");
+      var vsEven = st.totalCost>0 ? (r.cost>st.evenSplit ? '<br><span style="color:var(--ink-3);font-size:12px">'+fmtMoney(r.cost-st.evenSplit)+' above even</span>' : (r.cost<st.evenSplit ? '<br><span style="color:var(--ink-3);font-size:12px">'+fmtMoney(st.evenSplit-r.cost)+' below even</span>' : '')) : '';
       html += '<tr><td><span class="pdot" style="background:'+COLORS[idx%COLORS.length]+';width:24px;height:24px;font-size:11px;display:inline-flex;vertical-align:middle;margin-right:7px">'+(idx+1)+'</span><b>'+esc(r.person.name)+'</b>'+(isBottleneck ? '<span class="bottleneck-tag">Bottleneck</span>' : '')+'<br><span style="color:var(--ink-3);font-size:13px">'+esc(r.person.label||"")+'</span></td>'
         + '<td>'+MODE_NAME[r.mode]+'</td>'
         + '<td><b>'+fmtDist(r.km)+'</b></td><td>~'+fmtTime(r.km, r.mode)+'</td>'
+        + '<td><b>'+fmtMoney(r.cost)+'</b><br><span style="color:var(--ink-3);font-size:12px">'+costNote+(isCostTop ? ' · highest cost' : '')+'</span>'+vsEven+'</td>'
+        + '<td><b>'+fmtMoney(st.evenSplit)+'</b></td>'
         + '<td><b>'+esc(r.leaveStr)+'</b></td><td><b>~'+esc(r.arrivalStr)+'</b>'+(isBottleneck ? '<br><span style="color:var(--ink-3);font-size:12px">Latest arrival — group waits for them</span>' : '')+'</td>'
         + '<td><div class="bar'+(r.km===st.max && sorted.length>1 ? " long":"")+'"><i style="width:'+pct+'%"></i></div></td>'
         + '<td>'+(dir ? '<a class="dir-link" href="'+dir+'" target="_blank" rel="noopener">Directions ↗</a>' : '')+'</td></tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody><tfoot><tr><td colspan="4" style="font-weight:600">Group total</td><td><b>'+fmtMoney(st.totalCost)+'</b></td><td><b>'+fmtMoney(st.evenSplit)+' × '+sorted.length+'</b></td><td colspan="4"><span style="color:var(--ink-3);font-size:12.5px">Even split = total ÷ '+sorted.length+' people. Estimates from group rates — not live prices or fares.</span></td></tr></tfoot></table>';
     $("tripTableWrap").innerHTML = html;
   }
 
@@ -1406,8 +1468,9 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       return;
     }
     var togetherTxt = st.togetherStr ? " · together ~" + esc(st.togetherStr) + (st.bottleneck ? " (" + esc(st.bottleneck.person.name) + " last)" : "") : "";
-    if(state.chosen) el.innerHTML = "◆ <b>" + esc(state.chosen.name) + "</b> · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max) + togetherTxt;
-    else el.innerHTML = "◆ Solution · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max) + togetherTxt;
+    var costTxt = " · cost " + fmtMoney(st.totalCost) + " · " + fmtMoney(st.evenSplit) + " each if split evenly";
+    if(state.chosen) el.innerHTML = "◆ <b>" + esc(state.chosen.name) + "</b> · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max) + costTxt + togetherTxt;
+    else el.innerHTML = "◆ Solution · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max) + costTxt + togetherTxt;
   }
 
   /* --- Fun: bill games (spin wheel + split) --- */
@@ -1584,14 +1647,19 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       participants: st.rows.map(function(r){
         return { name: r.person.name, label: r.person.label || "", lat: r.person.lat, lng: r.person.lng, mode: r.mode,
           distanceKm: +r.km.toFixed(3), distance: fmtDist(r.km), estMinutes: Math.round(r.minutes),
+          estCost: +r.cost.toFixed(2), estCostLabel: fmtMoney(r.cost), evenSplit: +st.evenSplit.toFixed(2), costVsEven: +(r.cost - st.evenSplit).toFixed(2),
           leaveAt: r.leaveAt, leaveAtLabel: r.leaveStr, arrivesAt: r.arrivalStr, arrivalMinutes: Math.round(r.arrivalMins),
-          burdenSharePct: st.total > 0 ? +(r.km / st.total * 100).toFixed(1) : 0 };
+          burdenSharePct: st.total > 0 ? +(r.km / st.total * 100).toFixed(1) : 0,
+          costSharePct: st.totalCost > 0 ? +(r.cost / st.totalCost * 100).toFixed(1) : 0 };
       }),
+      costRates: { fuelPerKm: +state.fuelRate.toFixed(4), transitFare: +state.transitFare.toFixed(2), currency: "USD", note: "Estimates from the group's own rates — not live fuel prices or live fares. Drive: distance x fuelPerKm, transit: flat fare, walk/bike: 0." },
       totals: { totalKm: +st.total.toFixed(3), total: fmtDist(st.total), avgKm: +st.avg.toFixed(3),
         longestKm: +st.max.toFixed(3), shortestKm: +st.min.toFixed(3), spreadKm: +st.spread.toFixed(3),
         totalMinutes: Math.round(st.totalMin), longestMinutes: Math.round(st.maxMin),
+        totalCost: +st.totalCost.toFixed(2), totalCostLabel: fmtMoney(st.totalCost), evenSplitPerPerson: +st.evenSplit.toFixed(2), evenSplitLabel: fmtMoney(st.evenSplit), highestCost: +st.maxCost.toFixed(2), highestCostPerson: st.costBottleneck ? st.costBottleneck.person.name : null,
         groupTogetherAt: st.togetherStr || null, bottleneck: st.bottleneck ? st.bottleneck.person.name : null,
-        arrivalNote: "Planning estimates only: no live traffic, no transit schedules — derived from distance x road factor / mode speed." }
+        arrivalNote: "Planning estimates only: no live traffic, no transit schedules — derived from distance x road factor / mode speed.",
+        costNote: "Cost estimates from the group's own rates in Setup — not live fuel prices or live fares." }
     };
   }
   function renderAnalysis(){
@@ -1604,12 +1672,17 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         var eq = st.avg > 0 ? Math.max(0, Math.min(100, Math.round(100 - (st.spread / st.avg) * 50))) : 100;
         var rows = st.rows.slice().sort(function(a,b){ return b.km - a.km; }).map(function(r){
           var share = st.total > 0 ? (r.km / st.total * 100) : 0;
-          return '<div class="fair-row"><span>' + esc(r.person.name) + ' · ' + MODE_NAME[r.mode] + (r.km === st.max ? ' — longest leg' : '') + '</span><span class="fv">' + fmtDist(r.km) + ' · ~' + fmtTime(r.km, r.mode) + ' · ' + share.toFixed(1) + '% of total</span></div>';
+          var costShare = st.totalCost > 0 ? (r.cost / st.totalCost * 100) : 0;
+          return '<div class="fair-row"><span>' + esc(r.person.name) + ' · ' + MODE_NAME[r.mode] + (r.km === st.max ? ' — longest leg' : '') + (st.costBottleneck && r.person.id === st.costBottleneck.person.id ? ' — highest cost' : '') + '</span><span class="fv">' + fmtDist(r.km) + ' · ~' + fmtTime(r.km, r.mode) + ' · ' + share.toFixed(1) + '% of travel<br>' + fmtMoney(r.cost) + ' cost' + (st.totalCost > 0 ? ' · ' + costShare.toFixed(1) + '% of cost' : '') + '</span></div>';
         }).join("");
         fw.innerHTML = '<div class="eq-score"><b>' + eq + '</b><span>Equity index / 100</span></div>'
           + '<p class="hint" style="margin:0 0 6px">100 means every leg is identical. The index falls as the spread between longest and shortest legs grows relative to the average leg.</p>'
           + rows
-          + '<div class="fair-row"><span>Spread (max − min)</span><span class="fv">' + fmtDist(st.spread) + '</span></div>';
+          + '<div class="fair-row"><span>Spread (max − min)</span><span class="fv">' + fmtDist(st.spread) + '</span></div>'
+          + '<div class="fair-row"><span>Group travel cost (est.)</span><span class="fv">' + fmtMoney(st.totalCost) + '</span></div>'
+          + '<div class="fair-row"><span>Even split — what each would pay</span><span class="fv">' + fmtMoney(st.evenSplit) + ' / person</span></div>'
+          + (st.costBottleneck ? '<div class="fair-row"><span>Highest cost — ' + esc(st.costBottleneck.person.name) + '</span><span class="fv">' + fmtMoney(st.costBottleneck.cost) + (st.costBottleneck.cost > st.evenSplit ? ' (' + fmtMoney(st.costBottleneck.cost - st.evenSplit) + ' above even)' : '') + '</span></div>' : '')
+          + '<p class="hint" style="margin:8px 0 0">Costs are estimates from the group’s own rates in Setup — fuel $' + state.fuelRate.toFixed(2) + '/km for drivers, flat fare ' + fmtMoney(state.transitFare) + ' for transit, $0.00 for walk / bike. Not live fuel prices or live fares. If the group splits evenly, everyone pays ' + fmtMoney(st.evenSplit) + ' regardless of mode or distance.</p>';
       }
     }
     if(cw){
@@ -1622,7 +1695,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
           if(!s) return "";
           return '<button type="button" class="cmp-row' + (obj === state.objective ? " on" : "") + '" data-cmp="' + obj + '">'
             + '<span class="cn">' + OBJ_LABELS[obj] + '</span>'
-            + '<span class="cv">total ' + fmtDist(s.total) + ' · ' + fmtMinutes(s.totalMin) + ' · longest ' + fmtDist(s.max) + ' · ' + fmtMinutes(s.maxMin) + ' · spread ' + fmtDist(s.spread) + '</span>'
+            + '<span class="cv">total ' + fmtDist(s.total) + ' · ' + fmtMinutes(s.totalMin) + ' · longest ' + fmtDist(s.max) + ' · ' + fmtMinutes(s.maxMin) + ' · spread ' + fmtDist(s.spread) + ' · cost ' + fmtMoney(s.totalCost) + ' (' + fmtMoney(s.evenSplit) + ' each)</span>'
             + '<span class="ctag">' + (obj === state.objective ? "Active" : "Apply") + '</span>'
             + '</button>';
         }).join("");
@@ -1662,7 +1735,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       feats.push({ type:"Feature", properties:{ role:"solution", objective: state.objective, name: state.chosen ? state.chosen.name : "Computed solution point" }, geometry:{ type:"Point", coordinates:[meet.lng, meet.lat] } });
       state.people.forEach(function(p){
         var r = byId[p.id];
-        feats.push({ type:"Feature", properties:{ role:"leg", from: p.name, mode: personMode(p), distanceKm: r ? +r.km.toFixed(3) : null, estMinutes: r ? Math.round(r.minutes) : null }, geometry:{ type:"LineString", coordinates:[[p.lng, p.lat],[meet.lng, meet.lat]] } });
+        feats.push({ type:"Feature", properties:{ role:"leg", from: p.name, mode: personMode(p), distanceKm: r ? +r.km.toFixed(3) : null, estMinutes: r ? Math.round(r.minutes) : null, estCost: r ? +r.cost.toFixed(2) : null, evenSplit: st ? +st.evenSplit.toFixed(2) : null, costNote: "Estimate from group rates — not live prices or fares." }, geometry:{ type:"LineString", coordinates:[[p.lng, p.lat],[meet.lng, meet.lat]] } });
       });
     }
     return JSON.stringify({ type:"FeatureCollection", features: feats }, null, 2);
@@ -1670,12 +1743,12 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
   function buildCSV(){
     function q(s){ return '"' + String(s == null ? "" : s).replace(/"/g, '""') + '"'; }
     var meet = meetPoint(), st = statsFor(meet);
-    var lines = ["name,label,lat,lng,mode,distance_" + state.unit + ",est_minutes,leave_at,arrives_at,share_of_total_pct"];
+    var lines = ["name,label,lat,lng,mode,distance_" + state.unit + ",est_minutes,est_cost_usd,even_split_usd,leave_at,arrives_at,share_of_total_pct,share_of_cost_pct"];
     if(st) st.rows.forEach(function(r){
       var d = state.unit === "mi" ? r.km * 0.621371 : r.km;
-      lines.push([q(r.person.name), q(r.person.label || ""), r.person.lat.toFixed(5), r.person.lng.toFixed(5), r.mode, d.toFixed(2), Math.round(r.minutes), q(r.leaveAt), q(r.arrivalStr), st.total > 0 ? (r.km / st.total * 100).toFixed(1) : "0"].join(","));
+      lines.push([q(r.person.name), q(r.person.label || ""), r.person.lat.toFixed(5), r.person.lng.toFixed(5), r.mode, d.toFixed(2), Math.round(r.minutes), r.cost.toFixed(2), st.evenSplit.toFixed(2), q(r.leaveAt), q(r.arrivalStr), st.total > 0 ? (r.km / st.total * 100).toFixed(1) : "0", st.totalCost > 0 ? (r.cost / st.totalCost * 100).toFixed(1) : "0"].join(","));
     });
-    if(meet) lines.push([q(state.chosen ? state.chosen.name : "SOLUTION (" + state.objective + ")"), q("meeting point"), meet.lat.toFixed(5), meet.lng.toFixed(5), "", "", "", "", q(st && st.togetherStr ? "Group together by " + st.togetherStr + (st.bottleneck ? " — bottleneck: " + st.bottleneck.person.name : "") : ""), ""].join(","));
+    if(meet) lines.push([q(state.chosen ? state.chosen.name : "SOLUTION (" + state.objective + ")"), q("meeting point — total cost is estimate from group rates, not live prices/fares"), meet.lat.toFixed(5), meet.lng.toFixed(5), "", "", "", st ? st.totalCost.toFixed(2) : "", st ? st.evenSplit.toFixed(2) : "", "", q(st && st.togetherStr ? "Group together by " + st.togetherStr + (st.bottleneck ? " — bottleneck: " + st.bottleneck.person.name : "") : ""), "", ""].join(","));
     return lines.join("\n");
   }
 
@@ -1710,8 +1783,9 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       var s = statsForPeople(clean, pt);
       if(!pt || !s) return null;
       return { objective: obj, meetingPoint: { lat: +pt.lat.toFixed(6), lng: +pt.lng.toFixed(6) },
-        participants: s.rows.map(function(r){ return { name: r.person.name, label: r.person.label || "", lat: r.person.lat, lng: r.person.lng, mode: r.mode, distanceKm: +r.km.toFixed(3), estMinutes: Math.round(r.minutes), leaveAt: r.leaveAt, arrivesAt: r.arrivalStr }; }),
-        totals: { totalKm: +s.total.toFixed(3), avgKm: +s.avg.toFixed(3), longestKm: +s.max.toFixed(3), spreadKm: +s.spread.toFixed(3), totalMinutes: Math.round(s.totalMin), longestMinutes: Math.round(s.maxMin), groupTogetherAt: s.togetherStr || null, bottleneck: s.bottleneck ? s.bottleneck.person.name : null } };
+        participants: s.rows.map(function(r){ return { name: r.person.name, label: r.person.label || "", lat: r.person.lat, lng: r.person.lng, mode: r.mode, distanceKm: +r.km.toFixed(3), estMinutes: Math.round(r.minutes), estCost: +r.cost.toFixed(2), evenSplit: +s.evenSplit.toFixed(2), leaveAt: r.leaveAt, arrivesAt: r.arrivalStr }; }),
+        costRates: { fuelPerKm: +state.fuelRate.toFixed(4), transitFare: +state.transitFare.toFixed(2) },
+        totals: { totalKm: +s.total.toFixed(3), avgKm: +s.avg.toFixed(3), longestKm: +s.max.toFixed(3), spreadKm: +s.spread.toFixed(3), totalMinutes: Math.round(s.totalMin), longestMinutes: Math.round(s.maxMin), totalCost: +s.totalCost.toFixed(2), evenSplitPerPerson: +s.evenSplit.toFixed(2), groupTogetherAt: s.togetherStr || null, bottleneck: s.bottleneck ? s.bottleneck.person.name : null } };
     },
     setPeople: function(people){
       var clean = sanitizePeople(people);
@@ -1818,6 +1892,37 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
   $("unitSel").addEventListener("change", function(e){ state.unit=e.target.value; refreshDerived(); });
   $("modeSel").addEventListener("change", function(e){ state.mode=e.target.value; refreshDerived(); });
   $("roadChk").addEventListener("change", function(e){ state.road=e.target.checked; refreshDerived(); });
+  function syncCostInputs(){
+    var fr = $("fuelRateInput"), tf = $("transitFareInput");
+    if(fr && document.activeElement !== fr) fr.value = state.fuelRate.toFixed(2);
+    if(tf && document.activeElement !== tf) tf.value = state.transitFare.toFixed(2);
+  }
+  function bindCostInput(id, key, max){
+    var el = $(id);
+    if(!el) return;
+    function parseVal(){
+      var v = parseFloat(el.value);
+      if(isNaN(v) || v < 0) return null;
+      if(v > max) v = max;
+      return v;
+    }
+    el.addEventListener("input", function(){
+      var v = parseVal();
+      if(v === null) return;
+      state[key] = v;
+      /* Light refresh on each keystroke — costs don't move the map pins,
+         so avoid rebuilding the map until the edit is committed. */
+      renderPeople(); renderResult(); renderSummary(); renderAnalysis(); syncUrlFromState(); emitSolution();
+    });
+    el.addEventListener("change", function(){
+      var v = parseVal();
+      if(v !== null) state[key] = v;
+      syncCostInputs();
+      update();
+    });
+  }
+  bindCostInput("fuelRateInput", "fuelRate", 10);
+  bindCostInput("transitFareInput", "transitFare", 100);
 
   /* Search */
   var searchTimer=null, lastResults=[];
@@ -1940,6 +2045,9 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     }
     state.people = data.people.map(function(p){ return { id:idCounter++, name:p.name, label:p.label, lat:p.lat, lng:p.lng, mode: p.mode || state.mode, leaveAt: p.leaveAt || nowHHMM() }; });
     state.chosen = data.chosen;
+    if(typeof data.fuelRate === "number") state.fuelRate = data.fuelRate;
+    if(typeof data.transitFare === "number") state.transitFare = data.transitFare;
+    syncCostInputs();
     state.selected = null;
     state.pois = []; state.poiCat = null; state.poiSel = null; state.poiError = "";
     renderCatState();
@@ -1951,6 +2059,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
 
   /* Init: a shared link (#g=…) wins over the demo group */
   var hadLink = loadFromUrl();
+  syncCostInputs();
   if(hadLink){
     document.querySelectorAll("#objectiveSeg button").forEach(function(b){
       b.setAttribute("aria-pressed", b.getAttribute("data-obj") === state.objective ? "true" : "false");
