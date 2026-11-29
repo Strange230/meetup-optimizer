@@ -320,6 +320,21 @@
   .fun-legend{display:flex;flex-wrap:wrap;gap:5px 12px;justify-content:center;margin-top:8px;font-size:12.5px;color:var(--ink-2)}
   .fun-legend .lg i{border-radius:50%}
 
+  /* Version label — the version string itself lives in ONE place: #appVersion in the opsbar below */
+  .version-pill{display:inline-block;font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.06em;color:var(--bar-ink);border:1px solid var(--bar-ink-2);border-radius:3px;padding:2px 7px;line-height:1.3}
+  .version-inline{display:inline-block;vertical-align:middle;margin-left:10px;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--ink-2);border:1px solid var(--line-strong);border-radius:3px;padding:3px 8px;background:var(--surface-2)}
+
+  /* Version history / changelog */
+  .changelog{margin-top:14px}
+  .changelog-vision{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:4px}
+  .changelog-vision h3{font-size:13px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-bottom:6px}
+  .changelog-vision p{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink)}
+  .changelog-entry{padding:13px 2px;border-top:1px solid var(--line)}
+  .changelog-entry h3{font-size:14.5px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:5px}
+  .changelog-entry p{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink-2)}
+  .version-tag{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--ink);border:1px solid var(--line-strong);border-radius:3px;padding:2px 7px;background:var(--surface-2);white-space:nowrap}
+  .changelog-entry.current .version-tag{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
   .setup-wrap{max-width:780px;margin-top:16px}
   .panel[data-panel="map"] #map{height:min(76vh,780px)}
   @media (max-width:640px){.panel[data-panel="map"] #map{height:62vh}}
@@ -332,6 +347,8 @@
   <div class="opsbar">
     <div class="ops-group">
       <span class="ops-item"><i class="dot-live"></i>SOLVER · READY</span>
+      <!-- APP VERSION — single source of truth: bump this one string (id="appVersion") to change the version everywhere -->
+      <span class="ops-item"><span id="appVersion" class="version-pill">V1.7</span></span>
       <span class="ops-item dim hide-sm">OBJECTIVES · MEDIAN / CENTROID / MINIMAX</span>
     </div>
     <div class="ops-group">
@@ -534,7 +551,7 @@
   <div class="panel" data-panel="analysis">
     <header class="hero">
     <div class="hero-eyebrow"><span class="dot-live"></span> Optimization workspace — group rendezvous</div>
-    <h1>Rendezvous point optimization</h1>
+    <h1>Rendezvous point optimization<span class="version-inline" data-version-mirror aria-label="Version"></span></h1>
     <p class="lede">Computes the single location that minimizes aggregate — or worst-case — travel for a distributed group, from public map data. Work in the viewport, then switch panels for the equity audit, open-format export, and embedding the solver in another system.</p>
     <div class="hero-stats" id="heroStats">
       <div class="hstat"><b id="hsPeople">5 people</b><span>Participants in set</span></div>
@@ -731,6 +748,57 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         <article class="card mini"><div class="ic">DOM-06</div><h3>Embedded module</h3><p>Pins + distances + an optimizer is a reusable layer inside larger personal or operational systems — no rebuild required.</p></article>
       </div>
     </section>
+
+    <section class="card card-pad section" aria-label="Version history">
+      <h2>Version history</h2>
+      <p class="sub">The original vision first, then what changed in each version. The current version is shown in the status bar at the top of the page.</p>
+      <div class="changelog">
+        <div class="changelog-vision">
+          <h3>Vision</h3>
+          <p>Friends in a city find the meeting place that is fairest for everyone to reach, using free open map data, with no accounts and nothing sent to a server.</p>
+        </div>
+
+        <div class="changelog-entry">
+          <h3><span class="version-tag">V1.0</span> Initial release</h3>
+          <p>Map-first group meeting-point solver: three objectives (shortest total / geometric median, centroid, shortest longest trip / minimax), up to 12 people by address search, presets, coordinates or current location; per-person distance and time; savings vs the average point; nearby coffee, restaurant and park links; per-person Directions; 15-minute catchment ring; equity audit; side-by-side objective comparison; group sharing via short group code; GeoJSON/CSV export; embed via iframe + postMessage API and window.MeetupOptimizer API; standalone solver. Pre-release bug fixes: Kathmandu/Nepal preset removed (replaced with Chicago preset); nine normal bugs fixed (stale analysis on unit/mode changes, stale venue state on group-code join, empty group codes, stale addresses on moved solutions, fake pin on empty map, search label, copy-coordinates feedback, preset highlight, wrong panel pointers).</p>
+        </div>
+
+        <div class="changelog-entry">
+          <h3><span class="version-tag">V1.1</span> Per-person travel modes</h3>
+          <p>Each person picks Drive/Transit/Walk/Bike; solver weighs time per participant for median and minimax; centroid stays the plain-average baseline; trips show a Mode column with per-person times and routing links; modes travel in group codes, exports, and the embed API.</p>
+        </div>
+
+        <div class="changelog-entry">
+          <h3><span class="version-tag">V1.2</span> Documentation</h3>
+          <p>README documents per-person travel modes.</p>
+        </div>
+
+        <div class="changelog-entry">
+          <h3><span class="version-tag">V1.3</span> Fun toggle + bill games</h3>
+          <p>&ldquo;Fun &mdash; bill games at the table&rdquo; toggle: spin wheel picks who pays; bill total with even split per person; &ldquo;Loser pays all&rdquo; spins the wheel.</p>
+        </div>
+
+        <div class="changelog-entry">
+          <h3><span class="version-tag">V1.4</span> Arrive-by planning</h3>
+          <p>Each person gets a &ldquo;Leave at&rdquo; time; per-person arrival times; group-together time with the bottleneck person named; all times labelled planning estimates (no live traffic, no transit schedules).</p>
+        </div>
+
+        <div class="changelog-entry">
+          <h3><span class="version-tag">V1.5</span> Cost split</h3>
+          <p>Per-person travel cost by mode (drivers pay fuel at an editable rate, transit riders pay an editable flat fare, walkers and cyclists pay nothing); group total, even split per person, and who carries the highest cost; rates travel in the group code and exports.</p>
+        </div>
+
+        <div class="changelog-entry">
+          <h3><span class="version-tag">V1.6</span> Open-now + step-free venue filters</h3>
+          <p>&ldquo;Open now&rdquo; and &ldquo;Step-free access&rdquo; toggles; venues show opening_hours and wheelchair badges; filters hide only venues known to be closed or not step-free; venues with missing data stay listed as unknown.</p>
+        </div>
+
+        <div class="changelog-entry current">
+          <h3><span class="version-tag">V1.7</span> Version display + changelog</h3>
+          <p>Version display + changelog. The page shows its version, and this changelog records every version.</p>
+        </div>
+      </div>
+    </section>
   </div>
 
   <footer>
@@ -744,6 +812,16 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
 <script>
 (function(){
   "use strict";
+  /* Version mirrors: the version string lives ONLY in #appVersion (opsbar).
+     Every other version label on the page is copied from there, so bumping
+     the version is a one-string change in that one element. */
+  (function syncVersionMirrors(){
+    var src = document.getElementById("appVersion");
+    if(!src) return;
+    var v = src.textContent.trim();
+    if(!v) return;
+    document.querySelectorAll("[data-version-mirror]").forEach(function(el){ el.textContent = v; });
+  })();
   var COLORS = ["#175CD3","#067647","#B54708","#0E7490","#B42318","#363F72","#854D0E","#1849A9"];
   var SPEEDS = { walk:5, bike:15, transit:22, drive:30 };
   var MODE_LABEL = { walk:"walk", bike:"cycle", transit:"ride transit", drive:"drive" };

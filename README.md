@@ -27,6 +27,10 @@ Venue results can be filtered by **Open now** and **Step-free access**, using ea
 - **Group-code sharing** — share a short group code instead of a link; friends paste it in to join. Nothing is uploaded anywhere.
 - **GeoJSON / CSV export** — take the solved points and per-person numbers into any other tool.
 
+## Version history
+
+The page shows its current version (V1.7). Every change bumps the version — V1.1, V1.2, ... V1.9, then V2.0 (never V1.10), then V2.1...V2.9, then V3.0, same pattern onward. The full history of what each version included and changed lives in [CHANGELOG.md](CHANGELOG.md).
+
 ## Use it inside another app
 
 This is a reusable tool, not just a standalone page. The solver and the map UI are self-contained in `index.html` — embed it in an iframe or lift the solver logic into your own system. See the in-app Integrate panel for the embed example.
