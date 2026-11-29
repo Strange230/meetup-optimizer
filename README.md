@@ -12,9 +12,12 @@ Add up to 12 people by address, coordinates, or current location, and it solves 
 - **Centroid** — the most equal point: the arithmetic centre of the group, so nobody is systematically the odd one out.
 - **Shortest longest trip** — the minimax point: minimises the worst single person's trip.
 
+Each person also picks their own travel mode — Drive, Transit, Walk, or Bike — and the solver weighs travel *time*, not just distance, so a driver and a walker in the same group are never counted the same. Times are planning estimates derived from distance and mode speed.
+
 ## What Google Maps and Apple Maps don't do
 
 - **A three-way fairness solver** — compare all three objectives side by side instead of getting one "centre" with no explanation.
+- **Per-person travel modes** — mixed modes in one group, weighed by time: the meeting point moves toward the walker, not just the middle of the map.
 - **An equity audit** — per-person distance and time, and how much each person saves versus meeting at the average point.
 - **Venues ranked by group travel** — nearby coffee, restaurant, and park options ordered by what they cost the group as a whole, not by distance from one person.
 - **A catchment ring** — the area every member can reach, so the group sees what is actually in range for everyone.
