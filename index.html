@@ -335,6 +335,22 @@
   .version-tag{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--ink);border:1px solid var(--line-strong);border-radius:3px;padding:2px 7px;background:var(--surface-2);white-space:nowrap}
   .changelog-entry.current .version-tag{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 
+  /* Weather at the meeting point */
+  .weather-grid{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:0;margin-top:14px;border:1px solid var(--line)}
+  @media (max-width:640px){.weather-grid{grid-template-columns:1fr}}
+  .weather-cell{padding:13px 14px;border-right:1px solid var(--line);background:var(--surface)}
+  .weather-cell:last-child{border-right:0}
+  @media (max-width:640px){.weather-cell{border-right:0;border-bottom:1px solid var(--line)}.weather-cell:last-child{border-bottom:0}}
+  .weather-cell .w-label{font-size:11px;color:var(--ink-3);font-weight:600;font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;display:block;margin-bottom:6px}
+  .weather-now-temp{font-family:var(--mono);font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1}
+  .weather-cond{font-size:15px;font-weight:600;margin-top:5px}
+  .weather-meta{font-size:13px;color:var(--ink-2);margin-top:6px;line-height:1.55}
+  .weather-meta b{color:var(--ink);font-family:var(--mono);font-weight:600}
+  .weather-day-temp{font-family:var(--mono);font-size:18px;font-weight:600}
+  .weather-unavail{margin-top:14px;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:var(--radius-sm);padding:12px 14px;font-size:13.5px;color:var(--ink-2)}
+  .weather-unavail b{color:var(--ink)}
+  .weather-src{font-size:12px;color:var(--ink-3);margin-top:10px;font-family:var(--mono)}
+
   .setup-wrap{max-width:780px;margin-top:16px}
   .panel[data-panel="map"] #map{height:min(76vh,780px)}
   @media (max-width:640px){.panel[data-panel="map"] #map{height:62vh}}
@@ -348,7 +364,7 @@
     <div class="ops-group">
       <span class="ops-item"><i class="dot-live"></i>SOLVER · READY</span>
       <!-- APP VERSION — single source of truth: bump this one string (id="appVersion") to change the version everywhere -->
-      <span class="ops-item"><span id="appVersion" class="version-pill">V1.7</span></span>
+      <span class="ops-item"><span id="appVersion" class="version-pill">V1.8</span></span>
       <span class="ops-item dim hide-sm">OBJECTIVES · MEDIAN / CENTROID / MINIMAX</span>
     </div>
     <div class="ops-group">
@@ -560,6 +576,12 @@
     </div>
   </header>
     <section class="card card-pad section" id="resultCard" aria-label="Solution"></section>
+
+    <section class="card card-pad section" id="weatherCard" aria-label="Weather at the meeting point">
+      <h2>Weather at the meeting point</h2>
+      <p class="sub">Current conditions and a short look-ahead for today and tomorrow at the solution point — temperature, condition, precipitation chance, and wind. Fetched live in your browser from Open-Meteo.</p>
+      <div id="weatherWrap" aria-live="polite"><p class="hint" style="margin-top:12px">Loading weather for the meeting point…</p></div>
+    </section>
 
     <div class="ana-grid">
       <section class="card card-pad" aria-label="Participant trips">
@@ -793,9 +815,14 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
           <p>&ldquo;Open now&rdquo; and &ldquo;Step-free access&rdquo; toggles; venues show opening_hours and wheelchair badges; filters hide only venues known to be closed or not step-free; venues with missing data stay listed as unknown.</p>
         </div>
 
-        <div class="changelog-entry current">
+        <div class="changelog-entry">
           <h3><span class="version-tag">V1.7</span> Version display + changelog</h3>
           <p>Version display + changelog. The page shows its version, and this changelog records every version.</p>
+        </div>
+
+        <div class="changelog-entry current">
+          <h3><span class="version-tag">V1.8</span> Weather at the meeting point</h3>
+          <p>Weather at the meeting point via free Open-Meteo, no key. Current conditions plus a short look-ahead for today and tomorrow at the solution point — temperature, weather condition, precipitation chance, and wind — fetched in the browser. If the weather request fails or is unavailable, it is shown plainly as unavailable rather than guessed or stale.</p>
         </div>
       </div>
     </section>
@@ -886,7 +913,12 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     fun: false,
     funSpinning: false,
     funRotation: 0,
-    funResultName: ""
+    funResultName: "",
+    weather: null,
+    weatherKey: "",
+    weatherLoading: false,
+    weatherError: false,
+    weatherSeq: 0
   };
   var idCounter = 1;
   var mapHandle = null;
@@ -1829,6 +1861,142 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     }, 4350);
   }
 
+  /* --- Weather at the meeting point (Open-Meteo, free, no key) ---
+     Fetched client-side from the browser, like the map data. On any
+     failure the panel says unavailable plainly — never guessed, never
+     stale: a failed fetch clears any previous data for that point. */
+  var WMO_LABELS = {0:"Clear sky",1:"Mainly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Fog with rime",51:"Light drizzle",53:"Drizzle",55:"Dense drizzle",56:"Freezing drizzle",57:"Freezing drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",80:"Light rain showers",81:"Rain showers",82:"Violent rain showers",85:"Snow showers",86:"Snow showers",95:"Thunderstorm",96:"Thunderstorm with hail",99:"Thunderstorm with hail"};
+  function wmoLabel(code){ return WMO_LABELS[code] || "Conditions reported"; }
+  function windCompass(deg){
+    if(typeof deg !== "number" || isNaN(deg)) return "";
+    var dirs = ["N","NE","E","SE","S","SW","W","NW"];
+    return dirs[Math.round(((deg % 360) / 45)) % 8];
+  }
+  function fmtTempC(c){
+    if(typeof c !== "number" || isNaN(c)) return "—";
+    if(state.unit === "mi") return Math.round(c * 9 / 5 + 32) + "°F";
+    return Math.round(c) + "°C";
+  }
+  function fmtWindKmh(kmh){
+    if(typeof kmh !== "number" || isNaN(kmh)) return "—";
+    if(state.unit === "mi") return Math.round(kmh * 0.621371) + " mph";
+    return Math.round(kmh) + " km/h";
+  }
+  function fmtPct(v){
+    if(typeof v !== "number" || isNaN(v)) return "—";
+    return Math.round(v) + "%";
+  }
+  function currentPrecipChance(data){
+    try{
+      if(!data || !data.hourly || !data.current) return null;
+      var times = data.hourly.time || [], probs = data.hourly.precipitation_probability || [];
+      var cur = String(data.current.time || "");
+      var hourKey = cur.slice(0, 13);
+      for(var i = 0; i < times.length; i++){
+        if(String(times[i]).slice(0, 13) === hourKey){
+          var v = probs[i];
+          return (typeof v === "number") ? v : null;
+        }
+      }
+      return null;
+    }catch(e){ return null; }
+  }
+  function renderWeather(){
+    var wrap = $("weatherWrap");
+    if(!wrap) return;
+    var meet = meetPoint();
+    if(!meet || state.people.length < 2){
+      wrap.innerHTML = '<p class="hint" style="margin-top:12px">Add at least two participants and weather for the meeting point will appear here.</p>';
+      return;
+    }
+    if(state.weatherLoading){
+      wrap.innerHTML = '<p class="hint" style="margin-top:12px">Loading weather for the meeting point…</p>';
+      return;
+    }
+    if(state.weatherError || !state.weather){
+      wrap.innerHTML = '<div class="weather-unavail" role="status"><b>Weather unavailable</b> for the meeting point right now. The forecast could not be loaded — no weather is shown rather than guessing or showing stale data. The solution and all other figures above are unaffected.</div>'
+        + '<p class="weather-src">Source: Open-Meteo · ' + esc(meet.lat.toFixed(4)) + ', ' + esc(meet.lng.toFixed(4)) + '</p>';
+      return;
+    }
+    var d = state.weather;
+    var cur = d.current || {};
+    var daily = d.daily || {};
+    var precipNow = currentPrecipChance(d);
+    function dayLabel(idx){
+      if(idx === 0) return "Today";
+      if(idx === 1) return "Tomorrow";
+      var t = (daily.time || [])[idx];
+      return t ? String(t) : "Day " + (idx + 1);
+    }
+    function dayCell(idx){
+      var code = (daily.weather_code || [])[idx];
+      var tmax = (daily.temperature_2m_max || [])[idx];
+      var tmin = (daily.temperature_2m_min || [])[idx];
+      var pp = (daily.precipitation_probability_max || [])[idx];
+      var wmax = (daily.wind_speed_10m_max || [])[idx];
+      var wdir = (daily.wind_direction_10m_dominant || [])[idx];
+      return '<div class="weather-cell"><span class="w-label">' + esc(dayLabel(idx)) + '</span>'
+        + '<div class="weather-day-temp">' + fmtTempC(tmax) + ' <span style="color:var(--ink-3);font-size:14px">/ ' + fmtTempC(tmin) + '</span></div>'
+        + '<div class="weather-cond" style="font-size:14px">' + esc(wmoLabel(code)) + '</div>'
+        + '<div class="weather-meta">Precip. chance <b>' + fmtPct(pp) + '</b><br>Wind <b>' + fmtWindKmh(wmax) + '</b>' + (typeof wdir === "number" ? ' ' + esc(windCompass(wdir)) : '') + '</div></div>';
+    }
+    var hasDaily = daily && daily.time && daily.time.length;
+    wrap.innerHTML = '<div class="weather-grid">'
+      + '<div class="weather-cell"><span class="w-label">Now · at the meeting point</span>'
+      + '<div class="weather-now-temp">' + fmtTempC(cur.temperature_2m) + '</div>'
+      + '<div class="weather-cond">' + esc(wmoLabel(cur.weather_code)) + '</div>'
+      + '<div class="weather-meta">'
+      + (typeof cur.apparent_temperature === "number" ? 'Feels like <b>' + fmtTempC(cur.apparent_temperature) + '</b><br>' : '')
+      + 'Precip. chance <b>' + fmtPct(precipNow) + '</b>'
+      + (typeof cur.precipitation === "number" ? ' · <b>' + cur.precipitation + ' mm</b> recent precip.' : '')
+      + '<br>Wind <b>' + fmtWindKmh(cur.wind_speed_10m) + '</b>'
+      + (typeof cur.wind_direction_10m === "number" ? ' ' + esc(windCompass(cur.wind_direction_10m)) + ' (' + Math.round(cur.wind_direction_10m) + '°)' : '')
+      + (typeof cur.wind_gusts_10m === "number" ? '<br>Gusts <b>' + fmtWindKmh(cur.wind_gusts_10m) + '</b>' : '')
+      + '</div></div>'
+      + (hasDaily && daily.time.length > 0 ? dayCell(0) : '<div class="weather-cell"><span class="w-label">Today</span><div class="weather-meta">No daily forecast returned.</div></div>')
+      + (hasDaily && daily.time.length > 1 ? dayCell(1) : '<div class="weather-cell"><span class="w-label">Tomorrow</span><div class="weather-meta">No daily forecast returned.</div></div>')
+      + '</div>'
+      + '<p class="weather-src">Source: Open-Meteo (free, no key) · ' + esc(meet.lat.toFixed(4)) + ', ' + esc(meet.lng.toFixed(4)) + (d.timezone ? ' · ' + esc(d.timezone) : '') + ' · Temperatures and wind follow the Units setting in Setup.</p>';
+  }
+  function maybeFetchWeather(){
+    var meet = meetPoint();
+    if(!meet || state.people.length < 2){
+      state.weather = null; state.weatherError = false; state.weatherLoading = false; state.weatherKey = "";
+      renderWeather();
+      return;
+    }
+    var key = meet.lat.toFixed(2) + "," + meet.lng.toFixed(2);
+    if(key === state.weatherKey && (state.weather || state.weatherLoading)) { renderWeather(); return; }
+    state.weatherKey = key;
+    state.weatherLoading = true;
+    state.weatherError = false;
+    renderWeather();
+    var seq = ++state.weatherSeq;
+    var lat = meet.lat, lng = meet.lng;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(lat.toFixed(4)) + "&longitude=" + encodeURIComponent(lng.toFixed(4))
+      + "&current=temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+      + "&hourly=precipitation_probability"
+      + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant"
+      + "&timezone=auto&forecast_days=2";
+    fetch(url, { headers:{ "Accept":"application/json" } })
+      .then(function(r){ if(!r.ok) throw new Error("open-meteo " + r.status); return r.json(); })
+      .then(function(j){
+        if(seq !== state.weatherSeq) return;
+        if(!j || !j.current){ throw new Error("no current weather"); }
+        state.weather = j;
+        state.weatherLoading = false;
+        state.weatherError = false;
+        renderWeather();
+      })
+      .catch(function(){
+        if(seq !== state.weatherSeq) return;
+        state.weather = null;
+        state.weatherLoading = false;
+        state.weatherError = true;
+        renderWeather();
+      });
+  }
+
   function update(){
     computeOptimal();
     renderPeople();
@@ -1839,6 +2007,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     renderFun();
     renderAnalysis();
     scheduleReverse();
+    maybeFetchWeather();
     syncUrlFromState();
     emitSolution();
   }
@@ -2118,7 +2287,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
      not just the people list and result card. */
   function refreshDerived(){
     renderPeople(); renderResult(); renderPoiPanel(); renderSummary();
-    renderAnalysis(); renderMap(); emitSolution();
+    renderAnalysis(); renderMap(); renderWeather(); emitSolution();
   }
   $("unitSel").addEventListener("change", function(e){ state.unit=e.target.value; refreshDerived(); });
   $("modeSel").addEventListener("change", function(e){ state.mode=e.target.value; refreshDerived(); });

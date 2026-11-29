@@ -4,6 +4,9 @@ Version scheme: V1.1, V1.2, ... V1.9, then V2.0 (never V1.10), then V2.1...V2.9,
 
 Vision: friends in a city find the meeting place that is fairest for everyone to reach, using free open map data, with no accounts and nothing sent to a server.
 
+## V1.8 — Weather at the meeting point
+- Current conditions plus a today/tomorrow look-ahead (temperature, condition, precipitation chance, wind) at the solution point, from the free Open-Meteo API with no key; shown plainly as unavailable when the request fails.
+
 ## V1.7 — Version display + changelog
 - The page shows its version (V1.7 in the status bar and next to the title, driven from a single source).
 - This changelog records every version, in the page and in the repo.
