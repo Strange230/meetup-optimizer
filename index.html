@@ -267,6 +267,27 @@
   .btn-row .btn{flex:1 1 auto}
   textarea.code-area{width:100%;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface-2);color:var(--ink);font-family:var(--mono);font-size:12.5px;padding:9px 11px;resize:vertical}
 
+  /* Fun — bill games */
+  .fun-panel{margin-top:16px}
+  .wheel-wrap{position:relative;width:280px;max-width:82vw;aspect-ratio:1;margin:18px auto 6px}
+  .wheel-pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:20px solid var(--opt);z-index:3;filter:drop-shadow(0 1px 2px rgba(16,24,40,.35))}
+  .wheel-disc{width:100%;height:100%;border-radius:50%;border:3px solid var(--surface);box-shadow:0 2px 14px rgba(16,24,40,.28);overflow:hidden;background:var(--surface-3)}
+  .wheel-disc svg{width:100%;height:100%;display:block;transition:transform 4.2s cubic-bezier(.12,.72,.06,1)}
+  .wheel-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:var(--surface);border:2px solid var(--line-strong);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.06em;color:var(--ink-2);z-index:2;text-align:center;line-height:1.2;pointer-events:none}
+  .fun-result{min-height:30px;text-align:center;font-size:16px;font-weight:600;margin:10px 0 4px}
+  .fun-result .fun-amount{font-family:var(--mono)}
+  .fun-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  @media (max-width:640px){.fun-grid{grid-template-columns:1fr}}
+  .fun-game{border:1px solid var(--line);border-radius:var(--radius-sm);padding:14px 16px;background:var(--surface-2)}
+  .fun-game h3{margin-bottom:4px}
+  .fun-game p{margin:0 0 12px;font-size:13.5px;color:var(--ink-2)}
+  .split-list{margin:10px 0 0;padding:0;list-style:none}
+  .split-list li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .split-list li:last-child{border-bottom:0}
+  .split-list .amt{font-family:var(--mono);font-weight:600;white-space:nowrap}
+  .fun-legend{display:flex;flex-wrap:wrap;gap:5px 12px;justify-content:center;margin-top:8px;font-size:12.5px;color:var(--ink-2)}
+  .fun-legend .lg i{border-radius:50%}
+
   .setup-wrap{max-width:780px;margin-top:16px}
   .panel[data-panel="map"] #map{height:min(76vh,780px)}
   @media (max-width:640px){.panel[data-panel="map"] #map{height:62vh}}
@@ -416,7 +437,49 @@
           <div class="toggle-row">
             <label><input type="checkbox" id="ringChk"> 15-minute catchment ring around solution</label>
           </div>
+          <div class="toggle-row">
+            <label><input type="checkbox" id="funChk"> Fun — bill games at the table</label>
+          </div>
           <p class="hint">Times are planning estimates derived from each person’s distance and their own travel-mode speed. The mode above is the default for new participants — set each person’s own mode in their row, and the solver weighs travel time, not just distance. Live traffic and transit schedules will differ — use the per-person routing links in Analysis for live routes.</p>
+        </section>
+
+        <section class="card card-pad fun-panel" id="funPanel" hidden aria-label="Bill games">
+          <h2>Bill games</h2>
+          <p class="sub">For when the check arrives. Both games use everyone currently in the group above — add or remove people and the wheel updates straight away.</p>
+
+          <div id="funEmpty" class="empty" style="display:none;padding:18px 10px">
+            <div class="big">No players yet</div>
+            <p style="margin:0">Add at least one participant above and they’ll appear on the wheel.</p>
+          </div>
+
+          <div id="funContent">
+            <div class="wheel-wrap" aria-hidden="true">
+              <div class="wheel-pointer"></div>
+              <div class="wheel-disc"><svg id="funWheel" viewBox="0 0 200 200" role="img" aria-label="Spin wheel with every participant"></svg></div>
+              <div class="wheel-hub">WHO<br>PAYS?</div>
+            </div>
+            <div class="fun-legend" id="funLegend"></div>
+            <p class="fun-result" id="funResult" role="status" aria-live="polite">Spin the wheel to pick who pays.</p>
+
+            <div class="fun-grid">
+              <div class="fun-game">
+                <h3>Game 1 — Spin to pay</h3>
+                <p>One spin, no arguments. Whoever the wheel lands on covers the bill.</p>
+                <button class="btn btn-coral" id="funSpinBtn" type="button" style="width:100%">Spin the wheel</button>
+              </div>
+
+              <div class="fun-game">
+                <h3>Game 2 — Split the bill</h3>
+                <p>Enter the total and split it evenly — or go all-or-nothing.</p>
+                <div class="field" style="margin-bottom:4px">
+                  <label for="funBill">Bill total ($)</label>
+                  <input id="funBill" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 86.40" autocomplete="off">
+                </div>
+                <div id="funSplitWrap"></div>
+                <button class="btn btn-ghost" id="funLoserBtn" type="button" style="width:100%;margin-top:12px">Loser pays all — spin for it</button>
+              </div>
+            </div>
+          </div>
         </section>
     </div>
   </div>
@@ -691,7 +754,11 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     poiSel: null,
     poiLoading: false,
     poiError: "",
-    poiSeq: 0
+    poiSeq: 0,
+    fun: false,
+    funSpinning: false,
+    funRotation: 0,
+    funResultName: ""
   };
   var idCounter = 1;
   var mapHandle = null;
@@ -1262,6 +1329,145 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     else el.innerHTML = "◆ Solution · total " + fmtDist(st.total) + " · longest " + fmtDist(st.max);
   }
 
+  /* --- Fun: bill games (spin wheel + split) --- */
+  var funSig = "";
+  var funSpinTimer = null;
+  function fmtMoney(n){ return "$" + n.toLocaleString("en-US", { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+  function wheelPoint(angleDeg, r){
+    var rad = angleDeg * Math.PI / 180;
+    return { x: 100 + r * Math.sin(rad), y: 100 - r * Math.cos(rad) };
+  }
+  function buildWheelSvg(){
+    var svg = $("funWheel");
+    if(!svg) return;
+    var n = state.people.length;
+    if(!n){ svg.innerHTML = ""; return; }
+    if(n === 1){
+      svg.innerHTML = '<circle cx="100" cy="100" r="100" fill="' + COLORS[0] + '"></circle>'
+        + '<text x="100" y="105" text-anchor="middle" fill="#fff" font-size="15" font-weight="600" font-family="IBM Plex Sans, sans-serif">' + esc(state.people[0].name.slice(0,14)) + '</text>';
+      return;
+    }
+    var seg = 360 / n;
+    var fontSize = n <= 4 ? 14 : (n <= 6 ? 12.5 : 11);
+    var parts = [];
+    state.people.forEach(function(p, i){
+      var a0 = i * seg, a1 = (i + 1) * seg;
+      var p0 = wheelPoint(a0, 100), p1 = wheelPoint(a1, 100);
+      var large = seg > 180 ? 1 : 0;
+      parts.push('<path d="M100,100 L' + p0.x.toFixed(2) + ',' + p0.y.toFixed(2) + ' A100,100 0 ' + large + ' 1 ' + p1.x.toFixed(2) + ',' + p1.y.toFixed(2) + ' Z" fill="' + COLORS[i % COLORS.length] + '" stroke="#fff" stroke-width="1.5"></path>');
+      var mid = a0 + seg / 2;
+      var lp = wheelPoint(mid, 67);
+      var label = p.name.length > 11 ? p.name.slice(0, 10) + "…" : p.name;
+      parts.push('<text x="' + lp.x.toFixed(1) + '" y="' + lp.y.toFixed(1) + '" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="' + fontSize + '" font-weight="600" font-family="IBM Plex Sans, sans-serif" transform="rotate(' + mid.toFixed(1) + ' ' + lp.x.toFixed(1) + ' ' + lp.y.toFixed(1) + ')">' + esc(label) + '</text>');
+    });
+    svg.innerHTML = parts.join("");
+  }
+  function renderFunSplit(){
+    var wrap = $("funSplitWrap");
+    if(!wrap) return;
+    var input = $("funBill");
+    var amount = input ? parseFloat(input.value) : NaN;
+    var n = state.people.length;
+    if(!n){ wrap.innerHTML = ""; return; }
+    if(isNaN(amount) || amount <= 0){
+      wrap.innerHTML = '<p class="hint" style="margin:6px 0 0">Enter a total above to see the even split per person.</p>';
+      return;
+    }
+    var per = amount / n;
+    var html = '<p class="hint" style="margin:8px 0 0">' + fmtMoney(amount) + ' ÷ ' + n + (n === 1 ? ' person' : ' people') + ' = <b style="color:var(--ink)">' + fmtMoney(per) + ' each</b></p>'
+      + '<ul class="split-list">'
+      + state.people.map(function(p, i){
+          return '<li><span><span class="pdot" style="background:' + COLORS[i % COLORS.length] + ';width:20px;height:20px;font-size:10px;display:inline-flex;vertical-align:middle;margin-right:7px">' + (i + 1) + '</span>' + esc(p.name) + '</span><span class="amt">' + fmtMoney(per) + '</span></li>';
+        }).join("")
+      + '</ul>';
+    wrap.innerHTML = html;
+  }
+  function renderFun(){
+    var panel = $("funPanel");
+    if(!panel) return;
+    panel.hidden = !state.fun;
+    if(!state.fun) return;
+    var sig = state.people.map(function(p){ return p.id + ":" + p.name; }).join("|");
+    if(sig !== funSig){
+      funSig = sig;
+      /* The wheel's slices changed — reset its angle (without animating) and
+         clear a result that named someone no longer in the group. */
+      state.funRotation = 0;
+      var svg0 = $("funWheel");
+      if(svg0){ svg0.style.transition = "none"; svg0.style.transform = "rotate(0deg)"; void svg0.offsetWidth; svg0.style.transition = ""; }
+      if(state.funResultName && !state.people.some(function(p){ return p.name === state.funResultName; })){
+        state.funResultName = "";
+        var res0 = $("funResult");
+        if(res0) res0.textContent = state.people.length ? "Spin the wheel to pick who pays." : "";
+      }
+    }
+    var has = state.people.length > 0;
+    $("funEmpty").style.display = has ? "none" : "block";
+    $("funContent").style.display = has ? "block" : "none";
+    if(!has) return;
+    buildWheelSvg();
+    var svg = $("funWheel");
+    if(svg) svg.style.transform = "rotate(" + state.funRotation + "deg)";
+    $("funLegend").innerHTML = state.people.map(function(p, i){
+      return '<span class="lg"><i style="background:' + COLORS[i % COLORS.length] + '"></i>' + esc(p.name) + '</span>';
+    }).join("");
+    var spinBtn = $("funSpinBtn"), loserBtn = $("funLoserBtn");
+    if(spinBtn) spinBtn.disabled = state.funSpinning;
+    if(loserBtn) loserBtn.disabled = state.funSpinning;
+    if(spinBtn) spinBtn.textContent = state.funSpinning ? "Spinning…" : "Spin the wheel";
+    if(loserBtn) loserBtn.textContent = state.funSpinning ? "Spinning…" : "Loser pays all — spin for it";
+    renderFunSplit();
+  }
+  function spinWheel(mode){
+    var n = state.people.length;
+    if(state.funSpinning || !n) return;
+    var result = $("funResult");
+    if(n === 1){
+      var only = state.people[0];
+      state.funResultName = only.name;
+      if(mode === "loser"){
+        var amt1 = parseFloat($("funBill").value);
+        result.innerHTML = "Only one player — <b>" + esc(only.name) + "</b> pays " + (!isNaN(amt1) && amt1 > 0 ? 'the whole <span class="fun-amount">' + fmtMoney(amt1) + "</span>!" : "the whole bill!");
+      } else {
+        result.innerHTML = "Only one player — <b>" + esc(only.name) + "</b> pays the bill!";
+      }
+      return;
+    }
+    var winnerIdx = Math.floor(Math.random() * n);
+    var winner = state.people[winnerIdx];
+    var seg = 360 / n;
+    var winnerCenter = winnerIdx * seg + seg / 2;
+    /* Small random offset inside the winning slice so it doesn't land dead-centre every time. */
+    var jitter = (Math.random() - 0.5) * seg * 0.55;
+    var targetMod = ((360 - (winnerCenter + jitter)) % 360 + 360) % 360;
+    var currentMod = ((state.funRotation % 360) + 360) % 360;
+    var delta = ((targetMod - currentMod) + 360) % 360;
+    state.funRotation += 360 * 5 + delta;
+    state.funSpinning = true;
+    state.funResultName = "";
+    if(result) result.textContent = "Spinning…";
+    renderFun();
+    clearTimeout(funSpinTimer);
+    funSpinTimer = setTimeout(function(){
+      state.funSpinning = false;
+      state.funResultName = winner.name;
+      if(result){
+        if(mode === "loser"){
+          var amt = parseFloat($("funBill").value);
+          result.innerHTML = !isNaN(amt) && amt > 0
+            ? "The wheel has spoken — <b>" + esc(winner.name) + '</b> pays all <span class="fun-amount">' + fmtMoney(amt) + "</span>. Everyone else pays $0.00."
+            : "The wheel has spoken — <b>" + esc(winner.name) + "</b> pays the whole bill. Everyone else pays nothing.";
+        } else {
+          var amt2 = parseFloat($("funBill").value);
+          result.innerHTML = !isNaN(amt2) && amt2 > 0
+            ? "<b>" + esc(winner.name) + '</b> pays the bill — that’s <span class="fun-amount">' + fmtMoney(amt2) + "</span>. Tough luck!"
+            : "<b>" + esc(winner.name) + "</b> pays the bill! The wheel has spoken.";
+        }
+      }
+      renderFun();
+    }, 4350);
+  }
+
   function update(){
     computeOptimal();
     renderPeople();
@@ -1269,6 +1475,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     renderMap();
     renderPoiPanel();
     renderSummary();
+    renderFun();
     renderAnalysis();
     scheduleReverse();
     syncUrlFromState();
@@ -1462,6 +1669,17 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     b.addEventListener("click", function(){ setView(b.getAttribute("data-tab")); });
   });
   $("ringChk").addEventListener("change", function(e){ state.ring = e.target.checked; renderMap(); });
+  $("funChk").addEventListener("change", function(e){
+    state.fun = e.target.checked;
+    renderFun();
+    if(state.fun){
+      var panel = $("funPanel");
+      if(panel) panel.scrollIntoView({ block:"nearest", behavior:"smooth" });
+    }
+  });
+  $("funSpinBtn").addEventListener("click", function(){ spinWheel("payer"); });
+  $("funLoserBtn").addEventListener("click", function(){ spinWheel("loser"); });
+  $("funBill").addEventListener("input", function(){ renderFunSplit(); });
 
   /* Export actions */
   function exportDone(msg){ var s = $("exportStatus"); if(s){ s.textContent = msg; s.className = "status ok"; } }
