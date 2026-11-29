@@ -235,6 +235,10 @@
   .cat-chip{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:var(--radius-sm);padding:6px 11px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;min-height:34px}
   .cat-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .cat-status{flex-basis:100%;font-size:12.5px;color:var(--ink-3);font-family:var(--mono)}
+  .venue-filters{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center}
+  .vf-toggle{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;cursor:pointer;min-height:34px}
+  .vf-toggle input[type="checkbox"]{width:17px;height:17px;accent-color:var(--data);cursor:pointer}
+  .vf-note{font-size:12px;color:var(--ink-3)}
   .map-wrap{position:relative}
   .map-summary{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);background:var(--bar);color:var(--bar-ink);border-radius:var(--radius-sm);padding:8px 12px;font-size:12.5px;font-weight:500;font-family:var(--mono);z-index:5}
   .pin-poi{width:30px;height:30px;border-radius:3px;background:var(--surface);border:1.5px solid var(--data);color:var(--data);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-family:var(--mono);font-weight:600;box-shadow:0 1px 4px rgba(16,24,40,.35)}
@@ -249,6 +253,12 @@
   .poi-main{flex:1;min-width:0}
   .poi-main b{font-size:14px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .poi-main small{color:var(--ink-3);font-size:12px;font-family:var(--mono)}
+  .poi-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .poi-badge{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.04em;padding:2px 6px;border-radius:3px;border:1px solid var(--line-strong);color:var(--ink-2);white-space:nowrap}
+  .poi-badge.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+  .poi-badge.bad{color:var(--opt);border-color:var(--opt);background:var(--opt-soft)}
+  .poi-badge.warn{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
+  .poi-badge.unk{color:var(--ink-3)}
   .poi-meet-btn{min-height:34px;padding:5px 11px;font-size:12.5px;flex:none}
 
   /* Tab navigation — one panel at a time */
@@ -359,6 +369,11 @@
               <button type="button" class="cat-chip" data-cat="sights" aria-pressed="false">Sights</button>
             </div>
             <span class="cat-status" id="catStatus" role="status">Select a category to query OpenStreetMap venues near the solution.</span>
+            <div class="venue-filters">
+              <label class="vf-toggle"><input type="checkbox" id="openNowChk"> Open now</label>
+              <label class="vf-toggle"><input type="checkbox" id="stepFreeChk"> Step-free access</label>
+              <span class="vf-note">From each venue’s OpenStreetMap opening_hours and wheelchair tags. “Open now” uses this device’s clock. Venues with no data stay listed, marked unknown — never hidden or guessed.</span>
+            </div>
           </div>
           <div class="map-wrap" id="mapWrap">
             <div id="map" role="img" aria-label="Viewport showing each participant origin and the computed solution point"></div>
@@ -785,6 +800,8 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     pois: [],
     poiCat: null,
     poiSel: null,
+    openNow: false,
+    stepFree: false,
     poiLoading: false,
     poiError: "",
     poiSeq: 0,
@@ -1091,9 +1108,10 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
           ] });
       }
     }
-    if(state.pois.length){
+    var visPois = visiblePois();
+    if(visPois.length){
       poiStart = places.length;
-      state.pois.forEach(function(poi){ places.push({ label:poi.name, venue:poi.name, address:poi.type||"", lat:poi.lat, lng:poi.lng }); });
+      visPois.forEach(function(poi){ places.push({ label:poi.name, venue:poi.name, address:poi.type||"", lat:poi.lat, lng:poi.lng }); });
     }
     var emptyPlaceholder = false;
     if(!places.length){
@@ -1112,7 +1130,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         if(poiStart>=0 && index>=poiStart){
           var pi = index - poiStart;
           var ic = POI_CATS[state.poiCat] ? POI_CATS[state.poiCat].icon : "PO";
-          return '<div class="pin-poi' + (pi===state.poiSel ? " on" : "") + '" aria-hidden="true">' + ic + '</div>';
+          return '<div class="pin-poi' + (visPois[pi]===state.poiSel ? " on" : "") + '" aria-hidden="true">' + ic + '</div>';
         }
         var col = COLORS[index % COLORS.length];
         return '<div class="pin" style="background:'+col+'"><span>'+(index+1)+'</span></div>';
@@ -1120,7 +1138,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       onSelectPlace: function(index){
         if(emptyPlaceholder) return;
         if(index===null || index===undefined || index===starIndex || index===fairIndex) return;
-        if(poiStart>=0 && index>=poiStart){ selectPoi(index - poiStart, true); return; }
+        if(poiStart>=0 && index>=poiStart){ selectPoi(visPois[index - poiStart], true); return; }
         state.selected = index;
         highlightList();
       }
@@ -1349,6 +1367,117 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     var v = tags.amenity || tags.leisure || tags.tourism || tags.shop || tags.railway || tags.public_transport || "Place";
     return String(v).replace(/_/g," ").replace(/\b\w/g, function(c){ return c.toUpperCase(); });
   }
+  /* --- Open-now + step-free, from each venue's OpenStreetMap tags ---
+     opening_hours is evaluated against this device's clock with a parser for
+     the common syntax (day sets/ranges, HH:MM-HH:MM ranges incl. overnight,
+     "off", 24/7). Anything missing or outside that syntax — month rules,
+     holidays (PH/SH), sunrise/sunset, fallback rules — is "unknown", never
+     guessed. The wheelchair tag maps yes → step-free, limited → limited,
+     no → not step-free, anything else/missing → unknown. The two filters
+     only ever hide venues KNOWN to be closed or not step-free; unknown
+     venues always stay listed. */
+  var OH_DAYS = { Mo:0, Tu:1, We:2, Th:3, Fr:4, Sa:5, Su:6 };
+  function ohDayNum(tok){
+    var t = tok.charAt(0).toUpperCase() + tok.slice(1).toLowerCase();
+    return (t in OH_DAYS) ? OH_DAYS[t] : -1;
+  }
+  function ohExpandDays(sel){
+    var days = {}, items = sel.split(",");
+    for(var i=0;i<items.length;i++){
+      var m = items[i].trim().match(/^([A-Za-z]{2})(?:\s*-\s*([A-Za-z]{2}))?$/);
+      if(!m) return null;
+      var a = ohDayNum(m[1]); if(a < 0) return null;
+      if(!m[2]){ days[a] = 1; continue; }
+      var b = ohDayNum(m[2]); if(b < 0) return null;
+      var d = a;
+      for(var k=0;k<7;k++){ days[d] = 1; if(d === b) break; d = (d + 1) % 7; }
+    }
+    return days;
+  }
+  var OH_DAYSEL = "(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\\s*-\\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:\\s*,\\s*(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\\s*-\\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*";
+  var OH_DAYSEL_RE = new RegExp("^(" + OH_DAYSEL + ")(?:\\s+([\\s\\S]*))?$", "i");
+  function ohParseRule(rule){
+    rule = rule.trim();
+    if(!rule) return { empty:true };
+    var days = null, rest = rule;
+    var dm = rule.match(OH_DAYSEL_RE);
+    if(dm){
+      days = ohExpandDays(dm[1]);
+      if(!days) return null;
+      rest = (dm[2] || "").trim();
+      if(!rest) return { days:days, ranges:[[0,1440]] };
+    } else if(/^(Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)\b/i.test(rule)){
+      return null; /* day-like prefix outside the supported syntax (PH/SH, nth weekday, …) */
+    }
+    if(/^off$/i.test(rest) || /^closed$/i.test(rest)) return { days:days, ranges:[] };
+    var ranges = [], parts = rest.split(",");
+    for(var i=0;i<parts.length;i++){
+      var tm = parts[i].trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+      if(!tm) return null;
+      var sh = +tm[1], sm = +tm[2], eh = +tm[3], em = +tm[4];
+      if(sm > 59 || em > 59 || sh > 24 || eh > 24 || (sh === 24 && sm > 0) || (eh === 24 && em > 0)) return null;
+      ranges.push([sh * 60 + sm, eh * 60 + em]);
+    }
+    return { days:days, ranges:ranges };
+  }
+  function openStatus(poi, now){
+    var spec = poi && poi.openingHours ? String(poi.openingHours).trim() : "";
+    if(!spec) return "unknown";
+    spec = spec.replace(/"[^"]*"/g, " ").trim(); /* strip "comments" */
+    if(spec === "24/7") return "open";
+    if(spec.indexOf("||") >= 0) return "unknown"; /* fallback rules — don't guess */
+    var ruleStrs = spec.split(";"), rules = [];
+    for(var i=0;i<ruleStrs.length;i++){
+      var r = ohParseRule(ruleStrs[i]);
+      if(!r) return "unknown";
+      if(!r.empty) rules.push(r);
+    }
+    if(!rules.length) return "unknown";
+    now = now || new Date();
+    var today = (now.getDay() + 6) % 7, yesterday = (today + 6) % 7;
+    var mins = now.getHours() * 60 + now.getMinutes();
+    for(var j=0;j<rules.length;j++){
+      var rule = rules[j];
+      var appliesToday = !rule.days || !!rule.days[today];
+      var appliesYday = !rule.days || !!rule.days[yesterday];
+      for(var k=0;k<rule.ranges.length;k++){
+        var s = rule.ranges[k][0], e = rule.ranges[k][1];
+        if(e <= s) e += 1440; /* overnight range, e.g. 18:00-02:00 */
+        if(appliesToday && mins >= s && mins < e) return "open";
+        if(appliesYday && mins + 1440 >= s && mins + 1440 < e) return "open";
+      }
+    }
+    /* Parsed fine and nothing covers this moment — per OSM semantics a day
+       with no rule is closed, as is a covered day outside its ranges. */
+    return "closed";
+  }
+  function accessStatus(poi){
+    var w = poi && poi.wheelchair ? String(poi.wheelchair).trim().toLowerCase() : "";
+    if(w === "yes") return "step-free";
+    if(w === "limited") return "limited";
+    if(w === "no") return "not-step-free";
+    return "unknown";
+  }
+  function poiPassesFilters(poi){
+    if(state.openNow && openStatus(poi) === "closed") return false;
+    if(state.stepFree){
+      var a = accessStatus(poi);
+      if(a === "not-step-free" || a === "limited") return false;
+    }
+    return true;
+  }
+  function visiblePois(){ return state.pois.filter(poiPassesFilters); }
+  function poiBadges(poi){
+    var os = openStatus(poi), as = accessStatus(poi), b = '<span class="poi-badges">';
+    b += os === "open" ? '<span class="poi-badge ok">Open now</span>'
+       : os === "closed" ? '<span class="poi-badge bad">Closed now</span>'
+       : '<span class="poi-badge unk">Hours unknown</span>';
+    b += as === "step-free" ? '<span class="poi-badge ok">Step-free</span>'
+       : as === "limited" ? '<span class="poi-badge warn">Step-free · limited</span>'
+       : as === "not-step-free" ? '<span class="poi-badge bad">Not step-free</span>'
+       : '<span class="poi-badge unk">Access unknown</span>';
+    return b + '</span>';
+  }
   function queryOverpass(cat, center, radius){
     var parts = cat.selectors.map(function(s){ return s + "(around:" + radius + "," + center.lat.toFixed(5) + "," + center.lng.toFixed(5) + ");"; }).join("");
     var q = "[out:json][timeout:20];(" + parts + ");out center 80;";
@@ -1368,7 +1497,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
         var name = tags.name || type;
         var key = name.toLowerCase() + "@" + lat.toFixed(3) + "," + lng.toFixed(3);
         if(seen[key]) return; seen[key] = 1;
-        out.push({ name:name, type:type, lat:lat, lng:lng, dist: haversineKm(center.lat, center.lng, lat, lng) });
+        out.push({ name:name, type:type, lat:lat, lng:lng, dist: haversineKm(center.lat, center.lng, lat, lng), openingHours: tags.opening_hours || "", wheelchair: tags.wheelchair || "" });
       });
       out.sort(function(a,b){ return a.dist - b.dist; });
       return out.slice(0, 10);
@@ -1405,7 +1534,11 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     if(!el) return;
     if(state.poiLoading) el.textContent = "Searching OpenStreetMap…";
     else if(state.poiError) el.textContent = state.poiError;
-    else if(state.poiCat && state.pois.length) el.textContent = state.pois.length + " " + POI_CATS[state.poiCat].label.toLowerCase() + " near the solution — select one, then “Set venue.”";
+    else if(state.poiCat && state.pois.length){
+      var hidN = state.pois.length - visiblePois().length;
+      el.textContent = state.pois.length + " " + POI_CATS[state.poiCat].label.toLowerCase() + " near the solution — select one, then “Set venue.”"
+        + (hidN ? " Filters are hiding " + hidN + " known to be closed or not step-free — venues with unknown hours or access stay listed." : "");
+    }
     else if(state.poiCat) el.textContent = "None found nearby — try another category.";
     else el.textContent = "Select a category to query OpenStreetMap venues near the solution.";
   }
@@ -1415,6 +1548,7 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     var show = state.chosen || state.poiLoading || state.pois.length || state.poiCat;
     panel.style.display = show ? "block" : "none";
     if(!show){ panel.innerHTML = ""; return; }
+    var vis = visiblePois();
     var html = "";
     if(state.chosen){
       html += '<div class="poi-chosen">VENUE — <b>' + esc(state.chosen.name) + '</b> — all legs now compute to this venue.'
@@ -1422,15 +1556,17 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     }
     if(state.poiLoading){
       html += '<p class="hint" style="margin:4px 0">Looking for places near the meeting point…</p>';
-    } else if(state.pois.length){
-      html += state.pois.map(function(poi, i){
+    } else if(vis.length){
+      html += vis.map(function(poi, i){
         var pst = statsFor({ lat:poi.lat, lng:poi.lng });
         var gtxt = pst ? ' · group total if here: ' + fmtDist(pst.total) : '';
-        return '<div class="poi-row' + (i === state.poiSel ? " sel" : "") + '" data-poi="' + i + '">'
+        return '<div class="poi-row' + (poi === state.poiSel ? " sel" : "") + '" data-poi="' + i + '">'
           + '<span class="poi-ic">' + (POI_CATS[state.poiCat] ? POI_CATS[state.poiCat].icon : "PO") + '</span>'
-          + '<span class="poi-main"><b>' + esc(poi.name) + '</b><small>' + esc(poi.type) + ' · ' + fmtDist(effKm(poi.dist)) + ' from solution' + gtxt + '</small></span>'
+          + '<span class="poi-main"><b>' + esc(poi.name) + '</b><small>' + esc(poi.type) + ' · ' + fmtDist(effKm(poi.dist)) + ' from solution' + gtxt + '</small>' + poiBadges(poi) + '</span>'
           + '<button class="chip poi-meet-btn" type="button" data-meet="' + i + '">Set venue</button></div>';
       }).join("");
+    } else if(state.pois.length){
+      html += '<p class="hint" style="margin:4px 0">All ' + state.pois.length + ' venues found are hidden by the filters above — each one is known to be closed right now or not step-free. Venues with unknown hours or access are never hidden; turn a filter off to see the rest.</p>';
     } else if(state.poiCat && !state.poiError){
       html += '<p class="hint" style="margin:4px 0">No ' + POI_CATS[state.poiCat].label.toLowerCase() + ' found near this point. Try a different category above.</p>';
     }
@@ -1438,18 +1574,21 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
     var ufb = $("useFairBtn2");
     if(ufb) ufb.addEventListener("click", function(){ state.chosen = null; update(); });
     panel.querySelectorAll("[data-meet]").forEach(function(b){
-      b.addEventListener("click", function(e){ e.stopPropagation(); choosePoi(state.pois[+b.getAttribute("data-meet")]); });
+      b.addEventListener("click", function(e){ e.stopPropagation(); choosePoi(vis[+b.getAttribute("data-meet")]); });
     });
     panel.querySelectorAll(".poi-row").forEach(function(row){
-      row.addEventListener("click", function(){ selectPoi(+row.getAttribute("data-poi"), false); });
+      row.addEventListener("click", function(){ selectPoi(vis[+row.getAttribute("data-poi")], false); });
     });
   }
-  function selectPoi(i, fromMap){
-    state.poiSel = i;
+  function selectPoi(poi, fromMap){
+    if(!poi) return;
+    state.poiSel = poi;
     renderPoiPanel();
-    if(!fromMap && mapHandle && mapHandle.selectPlace) mapHandle.selectPlace(poiMarkerIndex(i));
+    var vi = visiblePois().indexOf(poi);
+    if(vi < 0) return;
+    if(!fromMap && mapHandle && mapHandle.selectPlace) mapHandle.selectPlace(poiMarkerIndex(vi));
     if(fromMap){
-      var row = document.querySelector('#poiPanel .poi-row[data-poi="' + i + '"]');
+      var row = document.querySelector('#poiPanel .poi-row[data-poi="' + vi + '"]');
       if(row) row.scrollIntoView({ block:"nearest", behavior:"smooth" });
     }
   }
@@ -1861,6 +2000,20 @@ MeetupOptimizer.onSolution(fn);     // subscribe</pre>
       fetchPois(key);
     });
   });
+
+  /* Venue filters — open now / step-free. Only venues KNOWN to be closed or
+     not step-free are hidden; unknown data always stays listed. */
+  function bindVenueFilter(id, key){
+    var el = $(id);
+    if(!el) return;
+    el.addEventListener("change", function(){
+      state[key] = el.checked;
+      if(state.poiSel && !poiPassesFilters(state.poiSel)) state.poiSel = null;
+      renderCatState(); renderPoiPanel(); renderMap();
+    });
+  }
+  bindVenueFilter("openNowChk", "openNow");
+  bindVenueFilter("stepFreeChk", "stepFree");
 
   document.querySelectorAll("[data-preset]").forEach(function(btn){
     btn.addEventListener("click", function(){
